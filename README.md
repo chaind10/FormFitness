@@ -1,1 +1,143 @@
-# FormFitness
+# FORM — fitness and nutrition
+
+FORM is a cross-platform (iOS, Android, web) app for training, nutrition and progress tracking.
+It works offline first: everything is saved on the device and synced to a Supabase backend when
+the person has an account and a connection.
+
+> "Your stronger self starts here." Train, fuel and grow at your own pace.
+
+## What's in the app
+
+| Tab           | What it does                                                                                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Today**     | Calorie, protein and water rings, quick add (food, water, barcode), today's workout, weekly calendar, one coaching tip. The widgets can be reordered and hidden.                                                                        |
+| **Train**     | Routine builder, 9 starter routines, 66 built-in exercises plus custom ones, the active-workout screen (sets, rest timer, previous performance, supersets, cardio), workout history.                                                    |
+| **Nutrition** | Food diary by meal, search (USDA FoodData Central and Open Food Facts through the server, 59 offline reference foods), barcode scanning, custom foods, recipes, water, copy a day.                                                      |
+| **Progress**  | Weight trend, body measurements, training volume, streaks and records.                                                                                                                                                                  |
+| **Coach**     | Rule-based tips worked out from what the person logs. The conversational AI coach is built server-side but **not connected**: no language-model provider is configured yet (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#ai-coach)). |
+
+The profile, which opens from the avatar in each tab's header, holds account settings (email,
+password, linked Google/Apple sign-in), goals and targets, units, meals, notifications, privacy
+(hide calories or weight), data export, sync status, account deletion and sign-out.
+
+During onboarding and an active workout the tab bar is hidden. A minimised workout shows a
+compact bar above the tabs.
+
+**Not done yet:** Apple Health / Health Connect (the steps, sleep and recovery widgets say
+"coming later"), remote push notifications (local reminders work), billing (the
+`user_entitlements` table exists and only the server can write it), and exercise demonstration
+media. Media must be licensed and reviewed by a person first; see
+[docs/EXERCISE_MEDIA.md](docs/EXERCISE_MEDIA.md).
+
+## Stack
+
+Expo SDK 58 · React Native 0.88 · React 19 · TypeScript (strict) · Expo Router · TanStack Query ·
+Zustand · React Hook Form + Zod · Reanimated · Gesture Handler · react-native-svg · Expo SQLite
+(SQLCipher-encrypted) · SecureStore · Supabase (Postgres, Auth, Storage, Edge Functions, RLS) ·
+Jest + Testing Library · Playwright (web end-to-end).
+
+## Getting started
+
+Requirements: Node 22.13+ (or 24.3+), npm, and for the backend Docker plus the Supabase CLI
+(installed as a dev dependency).
+
+```bash
+npm install
+```
+
+### Run on this device only (no backend)
+
+With no Supabase settings, development builds run in **device-only mode**: data stays on the device
+and the welcome screen offers "Continue on this device".
+
+```bash
+npx expo start --web
+```
+
+### Run with a local backend
+
+```bash
+npx supabase start
+```
+
+```bash
+npx supabase db reset
+```
+
+```bash
+npx supabase functions serve
+```
+
+Copy `.env.example` to `.env.local` and fill in the API URL and **anon** key that
+`npx supabase status` prints. The app refuses service-role or secret keys. Then start the app:
+
+```bash
+npx expo start
+```
+
+### Native development builds
+
+The app needs native configuration that Expo Go can't provide (an SQLCipher-encrypted database,
+its own `form://` link scheme for sign-in), so test on a development build:
+
+```bash
+npx eas-cli@latest build --profile development --platform ios
+```
+
+Or build locally with `npx expo run:ios` / `npx expo run:android`. The `ios/` and `android/`
+folders are generated: never edit them by hand.
+
+## Scripts
+
+| Command                           | What it does                                                                                                                                                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`               | TypeScript, strict.                                                                                                                                                                                                     |
+| `npm run lint`                    | ESLint.                                                                                                                                                                                                                 |
+| `npm test`                        | Unit and integration tests (Jest).                                                                                                                                                                                      |
+| `npm run test:coverage`           | The same, with coverage.                                                                                                                                                                                                |
+| `npm run test:db`                 | Security and integrity tests against the **local** Supabase stack: RLS, constraints, triggers, storage policies, Edge Functions. Refuses any non-local URL.                                                             |
+| `npm run test:e2e`                | Builds the web app and drives it in Chromium under the production Content-Security-Policy. Needs Playwright (`npm install --no-save playwright && npx playwright install chromium`). `E2E_SKIP_BUILD=1` reuses `dist/`. |
+| `npm run verify`                  | Typecheck, lint and tests: run before every commit.                                                                                                                                                                     |
+| `npm run build:web`               | Exports the web app to `dist/` and writes `dist/_headers` with the security headers.                                                                                                                                    |
+| `npm run gen:catalog-sql`         | Writes a migration that syncs the built-in exercise catalog to the server.                                                                                                                                              |
+| `node scripts/generate-icons.mjs` | Redraws the app icons, splash and favicon from code.                                                                                                                                                                    |
+
+What each suite covers is described in [docs/TESTING.md](docs/TESTING.md).
+
+## Project layout
+
+```
+src/app/            Routes only (Expo Router). Every file is a screen.
+src/features/       Feature modules: auth, onboarding, dashboard, workouts, exercises,
+                    nutrition, progress, goals, profile, ai-coach, legal, app-shell.
+src/components/     Shared UI: design-system primitives, forms, charts.
+src/services/       Infrastructure: database, sync, Supabase client, notifications, storage.
+src/theme/          Design tokens (colours, type, spacing) and the theme provider.
+src/utils/          Pure helpers: dates, units, numbers, text safety, errors, links.
+supabase/           Migrations, Edge Functions and their shared, tested logic.
+tests/              Jest unit and integration tests.
+scripts/            Database and web end-to-end tests, catalog SQL, icons, web headers.
+docs/               Architecture, security, data sources, media and asset policies, release.
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): layers, local-first data and sync, navigation, theming.
+- [Security](docs/SECURITY.md): threat model, controls and production lockdown.
+- [Testing](docs/TESTING.md): what each test suite covers and how to run it.
+- [Data sources](docs/DATA_SOURCES.md): food databases, licences and attribution.
+- [Exercise media](docs/EXERCISE_MEDIA.md): licensing and the required anatomy review.
+- [Assets](docs/ASSETS.md): icons, artwork and image licensing.
+- [Release checklist](docs/RELEASE.md): everything to do before a store submission.
+
+## Design
+
+The dark theme is the default; an accessible light theme follows the system or the person's
+choice. Brand colours: background `#101211`, surface `#1C201C`, elevated `#262C25`, border
+`#343B32`, text `#F5F6F2` / `#A0A99D`; accents lime `#C8F86B` (actions, growth), blue `#8BC8ED`
+(hydration, recovery), purple `#C6A5FF` (volume, protein), orange `#FFB66B` (achievements).
+Inter type with Dynamic Type, an 8-point grid, 44-point minimum touch targets, and reduced motion
+respected throughout.
+
+The Figma file referred to in the brief was not available while this was built. Screens follow the
+written brief, and should be compared with the Figma designs before release.
