@@ -21,6 +21,16 @@ export function createExercisesRepository(ctx: RepoContext) {
       return getCatalogExercise(id) ?? (await readRecord(ctx.db, exercisesTable, ctx.userId, id, { includeDeleted: true }));
     },
 
+    /** Like get(), and says whether a custom exercise has been deleted. */
+    async getDetail(id: string): Promise<{ exercise: Exercise; deleted: boolean } | null> {
+      const catalog = getCatalogExercise(id);
+      if (catalog) return { exercise: catalog, deleted: false };
+      const live = await readRecord(ctx.db, exercisesTable, ctx.userId, id);
+      if (live) return { exercise: live, deleted: false };
+      const deleted = await readRecord(ctx.db, exercisesTable, ctx.userId, id, { includeDeleted: true });
+      return deleted ? { exercise: deleted, deleted: true } : null;
+    },
+
     async saveCustom(input: CustomExerciseInput, id?: string): Promise<CustomExercise> {
       const valid = validate(CustomExerciseSchema, input);
       return ctx.db.transaction(async (tx) => {

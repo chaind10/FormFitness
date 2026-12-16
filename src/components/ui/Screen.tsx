@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useScrollToTop } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode, Ref } from 'react';
+import { useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -35,7 +35,19 @@ export interface ScreenProps {
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
   scrollRef?: Ref<ScrollViewInstance>;
+  /** Tab root screens scroll to the top when their tab is pressed again. */
+  tabRoot?: boolean;
   testID?: string;
+}
+
+function ScrollToTop({ target }: { target: RefObject<ScrollViewInstance | null> }) {
+  useScrollToTop(target);
+  return null;
+}
+
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === 'function') ref(value);
+  else if (ref && typeof ref === 'object') (ref as { current: T | null }).current = value;
 }
 
 export function Screen({
@@ -49,8 +61,10 @@ export function Screen({
   onRefresh,
   contentStyle,
   scrollRef,
+  tabRoot = false,
   testID,
 }: ScreenProps) {
+  const ownRef = useRef<ScrollViewInstance | null>(null);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomPad = footer ? SPACING.lg : (insetBottom ? insets.bottom : 0) + SPACING.xxl;
@@ -63,10 +77,14 @@ export function Screen({
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]} testID={testID}>
+      {tabRoot && scroll ? <ScrollToTop target={ownRef} /> : null}
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         {scroll ? (
           <ScrollView
-            ref={scrollRef}
+            ref={(node) => {
+              ownRef.current = node;
+              assignRef(scrollRef, node);
+            }}
             style={styles.root}
             contentContainerStyle={inner}
             keyboardShouldPersistTaps="handled"

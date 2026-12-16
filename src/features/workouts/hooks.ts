@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import type { RoutineDraft } from '@/features/workouts/repository';
 import type { WorkoutSession } from '@/features/workouts/types';
@@ -38,11 +38,22 @@ export function useRemoveRoutine() {
   return useRepoMutation((repos, id: string) => repos.workouts.removeRoutine(id), ['routines']);
 }
 
-export function useSessions(range: { from?: string; to?: string; limit?: number } = {}) {
+/** Completed workouts, newest first. `keepPrevious` keeps the last page visible while a longer one loads. */
+export function useSessions(range: { from?: string; to?: string; limit?: number } = {}, options: { keepPrevious?: boolean } = {}) {
   const { repos } = useData();
   return useQuery({
     queryKey: ['workout_sessions', 'list', range.from ?? null, range.to ?? null, range.limit ?? null],
     queryFn: () => repos.workouts.listSessions(range),
+    placeholderData: options.keepPrevious ? keepPreviousData : undefined,
+  });
+}
+
+export function useExerciseSessions(exerciseId: string | undefined, limit = 100) {
+  const { repos } = useData();
+  return useQuery({
+    queryKey: ['workout_sessions', 'exercise', exerciseId, limit],
+    queryFn: () => (exerciseId ? repos.workouts.sessionsWithExercise(exerciseId, limit) : []),
+    enabled: Boolean(exerciseId),
   });
 }
 

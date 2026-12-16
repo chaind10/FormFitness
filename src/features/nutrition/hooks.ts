@@ -18,6 +18,11 @@ export function useDiaryTotals(from: DayKey, to: DayKey) {
   return useQuery({ queryKey: ['diary_entries', 'totals', from, to], queryFn: () => repos.nutrition.diary.dailyTotals(from, to) });
 }
 
+export function useDiarySummaries(from: DayKey, to: DayKey) {
+  const { repos } = useData();
+  return useQuery({ queryKey: ['diary_entries', 'summaries', from, to], queryFn: () => repos.nutrition.diary.dailySummaries(from, to) });
+}
+
 export function useRecentFoods() {
   const { repos } = useData();
   return useQuery({ queryKey: ['diary_entries', 'recent'], queryFn: () => repos.nutrition.diary.recentFoods() });

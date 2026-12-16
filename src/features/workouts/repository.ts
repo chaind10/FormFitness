@@ -125,6 +125,16 @@ export function createWorkoutsRepository(ctx: RepoContext) {
       });
     },
 
+    /** Completed workouts that include an exercise, newest first. */
+    sessionsWithExercise(exerciseId: string, limit = 100): Promise<WorkoutSession[]> {
+      return listRecords(ctx.db, sessionsTable, ctx.userId, {
+        where: "status = 'completed' AND EXISTS (SELECT 1 FROM json_each(doc, '$.exercises') AS e WHERE json_extract(e.value, '$.exerciseId') = ?)",
+        params: [exerciseId],
+        orderBy: 'started_at DESC',
+        limit: Math.min(500, Math.max(1, Math.floor(limit))),
+      });
+    },
+
     getSession(id: string): Promise<WorkoutSession | null> {
       return readRecord(ctx.db, sessionsTable, ctx.userId, id);
     },

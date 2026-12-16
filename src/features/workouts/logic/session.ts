@@ -4,6 +4,7 @@
  */
 
 import type { ExerciseSnapshot, TrackingType } from '@/features/exercises/types';
+import { moveGrouped, removeGrouped, toggleLinkWithNext } from '@/features/workouts/logic/supersets';
 import { validateSetValues } from '@/features/workouts/schemas';
 import {
   emptySet,
@@ -128,8 +129,8 @@ export function addExercise(
 
 export function removeExercise(session: WorkoutSession, sessionExerciseId: string, nowIso: string): WorkoutSession {
   assertActive(session);
-  exerciseIndex(session, sessionExerciseId);
-  return touch({ ...session, exercises: session.exercises.filter((e) => e.id !== sessionExerciseId) }, nowIso);
+  const index = exerciseIndex(session, sessionExerciseId);
+  return touch({ ...session, exercises: removeGrouped(session.exercises, index) }, nowIso);
 }
 
 export function moveExercise(session: WorkoutSession, from: number, to: number, nowIso: string): WorkoutSession {
@@ -139,10 +140,7 @@ export function moveExercise(session: WorkoutSession, from: number, to: number, 
     throw new SessionError('Invalid position.', 'invalid');
   }
   if (from === to) return session;
-  const exercises = session.exercises.slice();
-  const [moved] = exercises.splice(from, 1);
-  exercises.splice(to, 0, moved!);
-  return touch({ ...session, exercises }, nowIso);
+  return touch({ ...session, exercises: moveGrouped(session.exercises, from, to) }, nowIso);
 }
 
 /** Replaces an exercise with another, keeping the planned set structure but clearing values. */
@@ -187,20 +185,8 @@ export function updateExerciseNotes(session: WorkoutSession, sessionExerciseId: 
 export function toggleSupersetWithNext(session: WorkoutSession, sessionExerciseId: string, nowIso: string): WorkoutSession {
   assertActive(session);
   const index = exerciseIndex(session, sessionExerciseId);
-  const current = session.exercises[index]!;
-  const next = session.exercises[index + 1];
-  if (!next) throw new SessionError('Add another exercise below to create a superset.', 'invalid');
-  const exercises = session.exercises.slice();
-  if (current.supersetGroup !== null && current.supersetGroup === next.supersetGroup) {
-    exercises[index + 1] = { ...next, supersetGroup: null };
-    const stillGrouped = exercises.some((e, i) => i !== index && e.supersetGroup === current.supersetGroup);
-    if (!stillGrouped) exercises[index] = { ...current, supersetGroup: null };
-  } else {
-    const used = new Set(session.exercises.map((e) => e.supersetGroup).filter((g): g is number => g !== null));
-    const group = current.supersetGroup ?? next.supersetGroup ?? Math.max(0, ...used) + 1;
-    exercises[index] = { ...current, supersetGroup: group };
-    exercises[index + 1] = { ...next, supersetGroup: group };
-  }
+  const exercises = toggleLinkWithNext(session.exercises, index);
+  if (!exercises) throw new SessionError('Add another exercise below to create a superset.', 'invalid');
   return touch({ ...session, exercises }, nowIso);
 }
 

@@ -15,6 +15,11 @@ export function useExercise(id: string | undefined) {
   return useQuery({ queryKey: ['exercises', 'one', id], queryFn: () => (id ? repos.exercises.get(id) : null), enabled: Boolean(id) });
 }
 
+export function useExerciseDetail(id: string | undefined) {
+  const { repos } = useData();
+  return useQuery({ queryKey: ['exercises', 'detail', id], queryFn: () => (id ? repos.exercises.getDetail(id) : null), enabled: Boolean(id) });
+}
+
 export function useFavoriteExerciseIds() {
   const { repos } = useData();
   return useQuery({ queryKey: ['exercise_favorites'], queryFn: () => repos.exercises.favoriteIds() });

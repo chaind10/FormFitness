@@ -132,6 +132,16 @@ export const TRACKING_TYPES = [
 ] as const;
 export type TrackingType = (typeof TRACKING_TYPES)[number];
 
+export const TRACKING_TYPE_LABELS: Record<TrackingType, { title: string; example: string }> = {
+  weight_reps: { title: 'Weight and reps', example: 'Bench press, curls' },
+  bodyweight_reps: { title: 'Reps only', example: 'Push-ups, air squats' },
+  weighted_bodyweight: { title: 'Added weight and reps', example: 'Weighted pull-ups' },
+  assisted_bodyweight: { title: 'Assistance and reps', example: 'Assisted dips' },
+  duration: { title: 'Time', example: 'Plank, wall sit' },
+  weight_duration: { title: 'Weight and time', example: "Farmer's carry" },
+  distance_duration: { title: 'Distance and time', example: 'Running, rowing' },
+};
+
 export interface ExerciseMedia {
   startImage?: string;
   endImage?: string;

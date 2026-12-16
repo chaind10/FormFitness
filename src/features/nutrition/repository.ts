@@ -241,6 +241,14 @@ export function createNutritionRepository(ctx: RepoContext) {
       return out;
     },
 
+    /** Totals and entry counts per day in a range. Days without entries are omitted. */
+    async dailySummaries(from: DayKey, to: DayKey): Promise<Map<DayKey, { nutrients: Nutrients; entries: number }>> {
+      const entries = await diary.listRange(from, to);
+      const byDay = new Map<DayKey, Nutrients[]>();
+      for (const e of entries) byDay.set(e.dayKey, [...(byDay.get(e.dayKey) ?? []), e.nutrients]);
+      return new Map([...byDay].map(([dayKey, list]) => [dayKey, { nutrients: sumNutrients(list).totals, entries: list.length }]));
+    },
+
     /** Nutrient totals per day in a range (for trends). Days without entries are omitted. */
     async dailyTotals(from: DayKey, to: DayKey): Promise<Map<DayKey, Nutrients>> {
       const entries = await diary.listRange(from, to);

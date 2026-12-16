@@ -106,7 +106,7 @@ const rules: Rule[] = [
         title: 'Your progress is faster than needed',
         body: 'Your trend weight is dropping by more than 1% a week. Eating a little more can protect your muscle, energy and mood while you keep making progress.',
         priority: 80,
-        action: { label: 'Review targets', href: '/settings/targets' },
+        action: { label: 'Review targets', href: '/profile/targets' },
       };
     }
     if (ctx.goal === 'build_muscle' && pct > 0.5) {
@@ -116,7 +116,7 @@ const rules: Rule[] = [
         title: 'Your weight is climbing quickly',
         body: 'Muscle is built slowly, so a gain of around 0.25–0.5% a week is usually plenty. A small reduction in calories can limit extra fat gain.',
         priority: 55,
-        action: { label: 'Review targets', href: '/settings/targets' },
+        action: { label: 'Review targets', href: '/profile/targets' },
       };
     }
     return null;
@@ -166,7 +166,7 @@ const rules: Rule[] = [
         title: 'Balance your pushing and pulling',
         body: `In the last two weeks you did ${pushSets} pushing sets and ${pullSets} pulling sets. Adding rows or pull-downs helps keep your shoulders healthy and your posture balanced.`,
         priority: 65,
-        action: { label: 'Find pulling exercises', href: '/exercise/library?pattern=horizontal_pull' },
+        action: { label: 'Find pulling exercises', href: '/exercises?pattern=horizontal_pull' },
       };
     }
     if (pullSets >= pushSets * 1.5 && pullSets - pushSets >= 6) {
@@ -176,7 +176,7 @@ const rules: Rule[] = [
         title: 'Balance your pushing and pulling',
         body: `In the last two weeks you did ${pullSets} pulling sets and ${pushSets} pushing sets. A few presses or push-ups would round out your upper body training.`,
         priority: 60,
-        action: { label: 'Find pushing exercises', href: '/exercise/library?pattern=horizontal_push' },
+        action: { label: 'Find pushing exercises', href: '/exercises?pattern=horizontal_push' },
       };
     }
     return null;
@@ -191,7 +191,7 @@ const rules: Rule[] = [
       title: 'Your legs are waiting',
       body: 'You haven’t trained your lower body in two weeks. Squats, lunges or hip hinges build strength you use every day.',
       priority: 60,
-      action: { label: 'Find leg exercises', href: '/exercise/library?group=legs' },
+      action: { label: 'Find leg exercises', href: '/exercises?group=legs' },
     };
   },
 
