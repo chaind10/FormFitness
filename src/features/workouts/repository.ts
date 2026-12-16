@@ -135,6 +135,18 @@ export function createWorkoutsRepository(ctx: RepoContext) {
       });
     },
 
+    /** Completed workouts started before a time that include any of the exercises (for records). */
+    sessionsBefore(beforeIso: string, exerciseIds: readonly string[]): Promise<WorkoutSession[]> {
+      const ids = [...new Set(exerciseIds)].slice(0, 100);
+      if (ids.length === 0) return Promise.resolve([]);
+      const marks = ids.map(() => '?').join(', ');
+      return listRecords(ctx.db, sessionsTable, ctx.userId, {
+        where: `status = 'completed' AND started_at < ? AND EXISTS (SELECT 1 FROM json_each(doc, '$.exercises') AS e WHERE json_extract(e.value, '$.exerciseId') IN (${marks}))`,
+        params: [beforeIso, ...ids],
+        orderBy: 'started_at ASC',
+      });
+    },
+
     getSession(id: string): Promise<WorkoutSession | null> {
       return readRecord(ctx.db, sessionsTable, ctx.userId, id);
     },

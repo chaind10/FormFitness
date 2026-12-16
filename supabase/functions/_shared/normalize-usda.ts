@@ -24,7 +24,7 @@ import { normalizeBarcode } from './gtin.ts';
 import { parseServingText, servingLabel } from './serving-parse.ts';
 
 /** FDC nutrient ids mapped to FORM nutrient keys, in order of preference. */
-const NUTRIENT_ID_MAP: Array<{ ids: number[]; key: NutrientKey }> = [
+const NUTRIENT_ID_MAP: { ids: number[]; key: NutrientKey }[] = [
   { ids: [1008, 2048, 2047], key: 'energy_kcal' },
   { ids: [1003], key: 'protein_g' },
   { ids: [1005, 1050], key: 'carbs_g' },

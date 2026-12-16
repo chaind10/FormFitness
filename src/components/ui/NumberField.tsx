@@ -1,6 +1,7 @@
 /**
  * A compact numeric input for tables (sets, targets). It accepts "." or "," as the decimal
- * separator, never emits a value outside [min, max], and tidies its text when it loses focus.
+ * separator, never emits a value outside [min, max] (out-of-range text reverts on blur), and tidies
+ * its text when it loses focus.
  * Values reach the parent while typing, so tapping "done" on a set never loses the last digit.
  */
 import { useEffect, useRef, useState, type Ref } from 'react';
@@ -112,8 +113,8 @@ export function NumberField({
   const onBlur = () => {
     setFocused(false);
     const parsed = parseFieldNumber(text, decimals);
-    let final = parsed === undefined ? value : parsed;
-    if (final !== null) final = Math.min(max, Math.max(min, final));
+    // Out-of-range or unfinished text goes back to the last valid value instead of inventing one.
+    const final = parsed === undefined || (parsed !== null && (parsed < min || parsed > max)) ? value : parsed;
     if (final !== value) {
       emitted.current = final;
       onChange(final);

@@ -673,7 +673,7 @@ export const waterTable: SyncTable<WaterLog> = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- heterogeneous registry
+ 
 export const SYNC_TABLES: Readonly<Record<SyncTableName, SyncTable<any>>> = {
   profiles: profilesTable,
   exercises: exercisesTable,

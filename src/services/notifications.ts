@@ -3,6 +3,7 @@
  * needs a push service and an EAS project, which are configured separately (docs/RELEASE.md).
  */
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 const REST_CHANNEL = 'rest-timer';
@@ -24,13 +25,13 @@ export function configureNotifications(): void {
     void Notifications.setNotificationChannelAsync(REST_CHANNEL, {
       name: 'Rest timer',
       description: 'Tells you when your rest between sets is over.',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
     }).catch(() => undefined);
     void Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
       name: 'Reminders',
       description: 'Workout, water and meal reminders you turn on.',
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
     }).catch(() => undefined);
   }
 }

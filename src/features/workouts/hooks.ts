@@ -57,6 +57,16 @@ export function useExerciseSessions(exerciseId: string | undefined, limit = 100)
   });
 }
 
+export function useSessionsBefore(beforeIso: string | undefined, exerciseIds: readonly string[]) {
+  const { repos } = useData();
+  const key = [...new Set(exerciseIds)].sort().join(',');
+  return useQuery({
+    queryKey: ['workout_sessions', 'before', beforeIso, key],
+    queryFn: () => (beforeIso ? repos.workouts.sessionsBefore(beforeIso, exerciseIds) : []),
+    enabled: Boolean(beforeIso),
+  });
+}
+
 export function useSession(id: string | undefined) {
   const { repos } = useData();
   return useQuery({ queryKey: ['workout_sessions', 'one', id], queryFn: () => (id ? repos.workouts.getSession(id) : null), enabled: Boolean(id) });

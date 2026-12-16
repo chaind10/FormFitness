@@ -53,7 +53,7 @@ function columnsFor(tracking: TrackingType, system: UnitSystem): string[] {
   }
 }
 
-export function targetLabels(targets: readonly SetTarget[]): string[] {
+export function targetLabels(targets: readonly Pick<SetTarget, 'setType'>[]): string[] {
   let n = 0;
   return targets.map((t) => (t.setType === 'warmup' ? 'W' : `${(n += 1)}${SET_TYPE_INFO[t.setType].short}`));
 }

@@ -13,7 +13,7 @@ export interface ParsedServing {
   unit: BaseUnit;
 }
 
-const UNIT_PATTERNS: Array<{ re: RegExp; unit: BaseUnit; factor: number }> = [
+const UNIT_PATTERNS: { re: RegExp; unit: BaseUnit; factor: number }[] = [
   { re: /^(?:g|gr|grams?|gram)$/i, unit: 'g', factor: 1 },
   { re: /^(?:kg|kilograms?)$/i, unit: 'g', factor: 1000 },
   { re: /^(?:mg|milligrams?)$/i, unit: 'g', factor: 0.001 },

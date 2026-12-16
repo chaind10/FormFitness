@@ -74,3 +74,40 @@ export function setLabels(sets: readonly Pick<WorkoutSet, 'setType'>[]): string[
   let n = 0;
   return sets.map((s) => (s.setType === 'warmup' ? 'W' : String((n += 1))));
 }
+
+function hasPending(e: SessionExercise): boolean {
+  return !e.skipped && e.sets.some((s) => s.completedAt === null);
+}
+
+function firstPendingFrom(exercises: readonly SessionExercise[], from: number, until = exercises.length): number {
+  for (let i = Math.max(0, from); i < until; i += 1) if (hasPending(exercises[i]!)) return i;
+  return -1;
+}
+
+/**
+ * Where to go after logging a set of an exercise: the rest of a superset round, then the next
+ * round of the same superset, then the next exercise with sets left (wrapping to earlier ones
+ * that were left unfinished). Returns -1 when every set is done.
+ */
+export function upNextIndex(session: WorkoutSession, exerciseId: string): number {
+  const list = session.exercises;
+  const index = list.findIndex((e) => e.id === exerciseId);
+  if (index === -1) return firstPendingFrom(list, 0);
+  const current = list[index]!;
+  if (current.supersetGroup !== null) {
+    const group = current.supersetGroup;
+    let first = index;
+    while (first > 0 && list[first - 1]!.supersetGroup === group) first -= 1;
+    let last = index;
+    while (last + 1 < list.length && list[last + 1]!.supersetGroup === group) last += 1;
+    const inRound = firstPendingFrom(list, index + 1, last + 1);
+    if (inRound !== -1) return inRound;
+    const nextRound = firstPendingFrom(list, first, last + 1);
+    if (nextRound !== -1) return nextRound;
+    const after = firstPendingFrom(list, last + 1);
+    return after !== -1 ? after : firstPendingFrom(list, 0, first);
+  }
+  if (hasPending(current)) return index;
+  const after = firstPendingFrom(list, index + 1);
+  return after !== -1 ? after : firstPendingFrom(list, 0, index);
+}

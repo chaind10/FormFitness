@@ -56,7 +56,7 @@ export default function CheckEmailScreen() {
           }
         />
         <Text variant="supporting" color="textSecondary" align="center">
-          Can't find it? Check your spam folder. Links expire after 24 hours.
+          Can’t find it? Check your spam folder. Links expire after 24 hours.
         </Text>
         {email ? (
           <Button

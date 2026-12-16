@@ -15,8 +15,14 @@ module.exports = defineConfig([
       'no-implied-eval': 'error',
       'no-new-func': 'error',
       'prefer-const': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'react/no-danger': 'error',
+    },
+  },
+  {
+    // The TypeScript plugin is only registered for TypeScript files.
+    files: ['**/*.ts', '**/*.tsx'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
   {

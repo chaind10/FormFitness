@@ -20,7 +20,7 @@ export function useUnsavedChangesGuard(dirty: boolean, message = 'Your changes w
         asking.current = false;
         if (!ok) return;
         setBypass(true);
-        disable();
+        // `repeat` lifts the prevention itself before replaying the navigation.
         repeat();
       });
   });

@@ -118,7 +118,7 @@ function Row({ id, index, count, slot, rowHeight, order, label, onCommit, childr
         const next = order.value.slice();
         next.splice(from, 1);
         next.splice(to, 0, id);
-        order.value = next;
+        order.set(next);
       }
     },
     onFinalize: () => {

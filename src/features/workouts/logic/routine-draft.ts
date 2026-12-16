@@ -1,6 +1,7 @@
 /** Pure helpers for editing a routine before it is saved. */
 import { type Exercise, type ExerciseSnapshot, toExerciseSnapshot, type TrackingType } from '@/features/exercises/types';
 import type { RoutineDraft } from '@/features/workouts/repository';
+import { normalizeSupersets } from '@/features/workouts/logic/supersets';
 import { ROUTINE_LIMITS } from '@/features/workouts/schemas';
 import type { RoutineExercise, SetTarget, SetType } from '@/features/workouts/types';
 import { formatDistance, formatDuration, formatNumber, weightFromKg, weightUnitLabel, type UnitSystem } from '@/utils/units';
@@ -107,4 +108,27 @@ export function targetSummary(targets: readonly SetTarget[], tracking: TrackingT
 /** True when two drafts would save the same routine (used for the unsaved-changes guard). */
 export function sameDraft(a: RoutineDraft, b: RoutineDraft): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** A routine that repeats a finished workout: same exercises, sets and the loads used. */
+export function routineDraftFromSession(
+  session: { name: string; exercises: readonly { exerciseId: string; snapshot: ExerciseSnapshot; supersetGroup: number | null; restSeconds: number | null; notes: string | null; skipped: boolean; sets: readonly { setType: SetType; weightKg: number | null; reps: number | null; durationSeconds: number | null; distanceM: number | null; completedAt: string | null }[] }[] },
+  createId: IdFactory,
+): RoutineDraft {
+  const exercises: RoutineExercise[] = session.exercises
+    .filter((e) => !e.skipped && e.sets.some((s) => s.completedAt !== null))
+    .slice(0, ROUTINE_LIMITS.maxExercises)
+    .map((e) => ({
+      id: createId(),
+      exerciseId: e.exerciseId,
+      snapshot: e.snapshot,
+      supersetGroup: e.supersetGroup,
+      restSeconds: e.restSeconds,
+      notes: e.notes,
+      targets: e.sets
+        .filter((s) => s.completedAt !== null)
+        .slice(0, ROUTINE_LIMITS.maxTargets)
+        .map((s) => target(s.setType, { repsMin: s.reps, repsMax: s.reps, weightKg: s.weightKg, durationSeconds: s.durationSeconds, distanceM: s.distanceM })),
+    }));
+  return { name: session.name.slice(0, ROUTINE_LIMITS.maxName), notes: null, scheduledWeekdays: [], exercises: normalizeSupersets(exercises) };
 }

@@ -64,7 +64,7 @@ export function handleAiCoachRequest(req: Request, deps: AiCoachDeps): Promise<R
     await enforceRateLimit(deps, user.id, { bucket: 'ai:coach', max: 30, windowSeconds: 3600 });
     const reply = await deps.provider.complete(request);
     // Keep line breaks for readability; strip other control characters.
-    // eslint-disable-next-line no-control-regex
+     
     const safeReply = reply.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, 8000);
     return jsonResponse({ reply: safeReply }, 200, cors);
   });

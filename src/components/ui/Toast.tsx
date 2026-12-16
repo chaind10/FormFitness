@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Info } from 'lucide-react-native';
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,13 +44,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const api: ToastApi = {
-    show(message, options = {}) {
-      counter.current += 1;
-      setToast({ id: counter.current, message, ...options });
-      AccessibilityInfo.announceForAccessibility(message);
-    },
-  };
+  // Stable so screens can safely depend on it in memoized callbacks.
+  const api = useMemo<ToastApi>(
+    () => ({
+      show(message, options = {}) {
+        counter.current += 1;
+        setToast({ id: counter.current, message, ...options });
+        AccessibilityInfo.announceForAccessibility(message);
+      },
+    }),
+    [],
+  );
 
   const Icon = toast?.tone === 'error' ? CircleAlert : toast?.tone === 'success' ? CircleCheck : Info;
   const iconColor = toast?.tone === 'error' ? colors.danger : toast?.tone === 'success' ? colors.accentText : colors.hydrationText;

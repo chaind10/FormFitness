@@ -62,7 +62,7 @@ export function sanitizeFoodItem(value: unknown): FoodItem | null {
 
 /** Offline search over bundled foods: every word of the query must appear in the name. */
 export function searchReferenceFoods(query: string, limit = 20): FoodItem[] {
-  const words = normalizeSearchText(query).split(' ').filter(Boolean);
+  const words = query.slice(0, 80).split(/\s+/).map(normalizeSearchText).filter(Boolean);
   if (words.length === 0) return [];
   return REFERENCE_FOODS.map((food) => ({ food, name: normalizeSearchText(food.name) }))
     .filter(({ name }) => words.every((w) => name.includes(w)))

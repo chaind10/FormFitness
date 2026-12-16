@@ -120,7 +120,7 @@ export function ProfileDetailsFields({ draft, onChange, errors, sections = ALL_D
               testID="training-days"
             />
             <Text variant="supporting" color="textTertiary">
-              We'll plan around this and always leave room for rest.
+              We’ll plan around this and always leave room for rest.
             </Text>
           </View>
         </Group>
@@ -163,7 +163,7 @@ export function ProfileDetailsFields({ draft, onChange, errors, sections = ALL_D
               testID="allergies"
             />
             <Text variant="supporting" color="textTertiary">
-              We'll point out foods that list these allergens when that information is available. Always check the label.
+              We’ll point out foods that list these allergens when that information is available. Always check the label.
             </Text>
           </View>
         </Group>

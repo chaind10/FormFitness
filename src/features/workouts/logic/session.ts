@@ -174,6 +174,25 @@ export function setExerciseSkipped(session: WorkoutSession, sessionExerciseId: s
   return touch(replaceExercise(session, index, { ...session.exercises[index]!, skipped }), nowIso);
 }
 
+export const MAX_SESSION_NAME = 80;
+
+export function renameSession(session: WorkoutSession, name: string, nowIso: string): WorkoutSession {
+  assertActive(session);
+  const clean = name.replace(/\s+/g, ' ').trim().slice(0, MAX_SESSION_NAME);
+  if (!clean) throw new SessionError('Give your workout a name.', 'invalid');
+  return clean === session.name ? session : touch({ ...session, name: clean }, nowIso);
+}
+
+/** Rest after each set of an exercise; null uses the person's default. */
+export function setExerciseRest(session: WorkoutSession, sessionExerciseId: string, seconds: number | null, nowIso: string): WorkoutSession {
+  assertActive(session);
+  if (seconds !== null && (!Number.isInteger(seconds) || seconds < 0 || seconds > 3600)) {
+    throw new SessionError('Rest must be between 0 seconds and 60 minutes.', 'invalid');
+  }
+  const index = exerciseIndex(session, sessionExerciseId);
+  return touch(replaceExercise(session, index, { ...session.exercises[index]!, restSeconds: seconds }), nowIso);
+}
+
 export function updateExerciseNotes(session: WorkoutSession, sessionExerciseId: string, notes: string, nowIso: string): WorkoutSession {
   assertActive(session);
   const index = exerciseIndex(session, sessionExerciseId);

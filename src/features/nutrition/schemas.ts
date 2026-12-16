@@ -53,7 +53,7 @@ export const CustomFoodSchema = z
     // Physically impossible densities usually mean the serving size was typed wrong
     // (pure fat has about 900 kcal per 100 g).
     const per100 = 100 / v.servingAmount;
-    const checks: Array<[keyof typeof NUTRIENTS, number | null, string]> = [
+    const checks: [keyof typeof NUTRIENTS, number | null, string][] = [
       ['energy_kcal', v.energyKcal, 'energyKcal'],
       ['protein_g', v.proteinG, 'proteinG'],
       ['carbs_g', v.carbsG, 'carbsG'],
@@ -80,7 +80,7 @@ export type CustomFoodInput = z.infer<typeof CustomFoodSchema>;
 export function customFoodToPer100(input: CustomFoodInput): Nutrients {
   const factor = 100 / input.servingAmount;
   const out: Nutrients = { energy_kcal: Math.round(input.energyKcal * factor * 1000) / 1000 };
-  const pairs: Array<[keyof Nutrients, number | null]> = [
+  const pairs: [keyof Nutrients, number | null][] = [
     ['protein_g', input.proteinG],
     ['carbs_g', input.carbsG],
     ['fat_g', input.fatG],

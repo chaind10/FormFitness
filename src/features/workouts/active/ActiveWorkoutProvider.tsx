@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { useStore } from 'zustand';
 
@@ -70,7 +70,34 @@ export function useActiveWorkout<T>(selector: (state: ActiveWorkoutState & Activ
   return useStore(useStoreApi(), selector);
 }
 
-/** Actions without subscribing to changes. */
+const ACTION_KEYS = [
+  'hydrate',
+  'start',
+  'apply',
+  'undoLast',
+  'setFocus',
+  'startRest',
+  'pauseRest',
+  'resumeRest',
+  'skipRest',
+  'adjustRest',
+  'tickRest',
+  'finish',
+  'discard',
+  'flush',
+] as const satisfies readonly (keyof ActiveWorkoutActions)[];
+
+/** Actions without subscribing to changes. The object is stable for the life of the store. */
 export function useActiveWorkoutActions(): ActiveWorkoutActions {
-  return useStoreApi().getState();
+  const store = useStoreApi();
+  return useMemo(() => {
+    const state = store.getState();
+    return Object.fromEntries(ACTION_KEYS.map((k) => [k, state[k]])) as unknown as ActiveWorkoutActions;
+  }, [store]);
+}
+
+/** Reads the latest state inside event handlers without re-rendering on every change. */
+export function useActiveWorkoutSnapshot(): () => ActiveWorkoutState {
+  const store = useStoreApi();
+  return store.getState;
 }

@@ -33,7 +33,7 @@ import { SPACING } from '@/theme/tokens';
 
 type Quick = 'all' | 'favorites' | 'recent' | 'cardio' | MuscleGroup;
 
-const QUICK_LABELS: Array<{ value: Quick; label: string }> = [
+const QUICK_LABELS: { value: Quick; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'favorites', label: 'Favorites' },
   { value: 'recent', label: 'Recent' },

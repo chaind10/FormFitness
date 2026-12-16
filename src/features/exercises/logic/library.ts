@@ -58,7 +58,7 @@ export function scoreExercise(exercise: Exercise, query: string): number {
 
 export function filterExercises(exercises: readonly Exercise[], filter: ExerciseFilter): Exercise[] {
   const query = filter.query?.trim().slice(0, 80) ?? '';
-  const scored: Array<{ exercise: Exercise; score: number }> = [];
+  const scored: { exercise: Exercise; score: number }[] = [];
   for (const exercise of exercises) {
     if (filter.category && exercise.category !== filter.category) continue;
     if (filter.difficulty && exercise.difficulty !== filter.difficulty) continue;
@@ -85,7 +85,7 @@ export function findAlternatives(
 ): Exercise[] {
   const limit = options.limit ?? 5;
   const available = options.availableEquipment && options.availableEquipment.length > 0 ? new Set(options.availableEquipment) : null;
-  const results: Array<{ e: Exercise; score: number }> = [];
+  const results: { e: Exercise; score: number }[] = [];
   for (const candidate of exercises) {
     if (candidate.id === exercise.id || candidate.category !== exercise.category) continue;
     const sharedPrimary = candidate.primaryMuscles.filter((m) => exercise.primaryMuscles.includes(m)).length;

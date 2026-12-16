@@ -145,7 +145,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Removes control characters and collapses whitespace. */
 export function cleanText(value: string): string {
-  // eslint-disable-next-line no-control-regex
+   
   return value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -156,6 +156,7 @@ export interface Logger {
 
 /** Structured logs without personal data: callers pass ids and counts, never names or food queries. */
 export const consoleLogger: Logger = {
+  // eslint-disable-next-line no-console -- Edge Function logs are the server's structured log stream.
   info: (event, data) => console.log(JSON.stringify({ level: 'info', event, ...data })),
   error: (event, data) => console.error(JSON.stringify({ level: 'error', event, ...data })),
 };

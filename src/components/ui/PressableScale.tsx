@@ -39,11 +39,11 @@ export function PressableScale({
     <AnimatedPressable
       {...rest}
       onPressIn={(e) => {
-        if (animate) scale.value = withTiming(pressedScale, { duration: MOTION.fast });
+        if (animate) scale.set(withTiming(pressedScale, { duration: MOTION.fast }));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        if (animate) scale.value = withTiming(1, { duration: MOTION.fast });
+        if (animate) scale.set(withTiming(1, { duration: MOTION.fast }));
         onPressOut?.(e);
       }}
       style={[style, animate ? animatedStyle : null]}

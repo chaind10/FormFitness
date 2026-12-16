@@ -24,7 +24,7 @@ const ETHANOL_DENSITY_G_PER_ML = 0.789;
 const ALLOWED_IMAGE_HOSTS = new Set(['images.openfoodfacts.org', 'static.openfoodfacts.org']);
 
 /** OFF nutriment field → FORM nutrient key and multiplier from grams to the FORM unit. */
-const OFF_FIELDS: Array<{ field: string; key: NutrientKey; factor: number }> = [
+const OFF_FIELDS: { field: string; key: NutrientKey; factor: number }[] = [
   { field: 'proteins', key: 'protein_g', factor: 1 },
   { field: 'carbohydrates', key: 'carbs_g', factor: 1 },
   { field: 'fat', key: 'fat_g', factor: 1 },

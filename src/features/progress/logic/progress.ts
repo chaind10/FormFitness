@@ -198,7 +198,7 @@ export function muscleSetsInRange(sessions: readonly WorkoutSession[], from: Day
     const day = sessionDayKey(session);
     if (compareDayKeys(day, from) < 0 || compareDayKeys(day, to) > 0) continue;
     const s = summarizeSession(session);
-    for (const [muscle, sets] of Object.entries(s.muscleSets) as Array<[Muscle, number]>) {
+    for (const [muscle, sets] of Object.entries(s.muscleSets) as [Muscle, number][]) {
       totals[muscle] = (totals[muscle] ?? 0) + sets;
     }
   }
@@ -207,7 +207,7 @@ export function muscleSetsInRange(sessions: readonly WorkoutSession[], from: Day
 
 export function groupMuscleSets(muscleSets: Partial<Record<Muscle, number>>): Record<MuscleGroup, number> {
   const out: Record<MuscleGroup, number> = { chest: 0, back: 0, shoulders: 0, arms: 0, core: 0, legs: 0 };
-  for (const [muscle, sets] of Object.entries(muscleSets) as Array<[Muscle, number]>) {
+  for (const [muscle, sets] of Object.entries(muscleSets) as [Muscle, number][]) {
     out[MUSCLE_GROUP_OF[muscle]] += sets;
   }
   return out;

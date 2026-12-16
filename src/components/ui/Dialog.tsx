@@ -2,7 +2,7 @@
  * Cross-platform confirm/alert dialogs. React Native Web has no Alert implementation, so FORM uses
  * its own accessible modal everywhere for consistent behaviour.
  */
-import { createContext, use, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -46,43 +46,45 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const queue = useRef<Request[]>([]);
   const [current, setCurrent] = useState<Request | null>(null);
 
-  const enqueue = (request: Request) => {
-    queue.current.push(request);
-    setCurrent((existing) => existing ?? queue.current[0] ?? null);
-  };
-
   const settle = (ok: boolean) => {
     const done = queue.current.shift();
     done?.resolve(ok);
     setCurrent(queue.current[0] ?? null);
   };
 
-  const api: DialogApi = {
-    confirm: (o) =>
-      new Promise<boolean>((resolve) =>
-        enqueue({
-          kind: 'confirm',
-          title: o.title,
-          message: o.message,
-          confirmLabel: o.confirmLabel ?? 'Confirm',
-          cancelLabel: o.cancelLabel ?? 'Cancel',
-          destructive: o.destructive ?? false,
-          resolve,
-        }),
-      ),
-    alert: (o) =>
-      new Promise<void>((resolve) =>
-        enqueue({
-          kind: 'alert',
-          title: o.title,
-          message: o.message,
-          confirmLabel: o.okLabel ?? 'OK',
-          cancelLabel: '',
-          destructive: false,
-          resolve: () => resolve(),
-        }),
-      ),
-  };
+  // Stable so screens can safely depend on it in memoized callbacks.
+  const api = useMemo<DialogApi>(() => {
+    const enqueue = (request: Request) => {
+      queue.current.push(request);
+      setCurrent((existing) => existing ?? queue.current[0] ?? null);
+    };
+    return {
+      confirm: (o) =>
+        new Promise<boolean>((resolve) =>
+          enqueue({
+            kind: 'confirm',
+            title: o.title,
+            message: o.message,
+            confirmLabel: o.confirmLabel ?? 'Confirm',
+            cancelLabel: o.cancelLabel ?? 'Cancel',
+            destructive: o.destructive ?? false,
+            resolve,
+          }),
+        ),
+      alert: (o) =>
+        new Promise<void>((resolve) =>
+          enqueue({
+            kind: 'alert',
+            title: o.title,
+            message: o.message,
+            confirmLabel: o.okLabel ?? 'OK',
+            cancelLabel: '',
+            destructive: false,
+            resolve: () => resolve(),
+          }),
+        ),
+    };
+  }, []);
 
   return (
     <DialogContext value={api}>
