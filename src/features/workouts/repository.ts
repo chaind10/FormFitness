@@ -8,6 +8,8 @@ import { cloneJson } from '@/utils/ids';
 export type RoutineDraft = Pick<Routine, 'name' | 'notes' | 'scheduledWeekdays' | 'exercises'>;
 
 const ACTIVE_SESSION_KEY = 'active_session';
+/** Rest timer and screen state that belong with the workout in progress. */
+const ACTIVE_EXTRAS_KEY = 'active_session_extras';
 
 export function createWorkoutsRepository(ctx: RepoContext) {
   async function saveRoutineRecord(draft: RoutineDraft, existing: Routine | null, position: number): Promise<Routine> {
@@ -138,7 +140,7 @@ export function createWorkoutsRepository(ctx: RepoContext) {
           updatedAt: nextUpdatedAt(existing?.updatedAt ?? session.updatedAt, ctx.now()),
         };
         await writeRecord(tx, sessionsTable, ctx.userId, record);
-        await tx.run('DELETE FROM kv WHERE key = ?', [ACTIVE_SESSION_KEY]);
+        await tx.run('DELETE FROM kv WHERE key IN (?, ?)', [ACTIVE_SESSION_KEY, ACTIVE_EXTRAS_KEY]);
         return record;
       });
     },
@@ -184,12 +186,30 @@ export function createWorkoutsRepository(ctx: RepoContext) {
 
     async saveActiveSession(session: WorkoutSession | null): Promise<void> {
       if (!session) {
-        await ctx.db.run('DELETE FROM kv WHERE key = ?', [ACTIVE_SESSION_KEY]);
+        await ctx.db.run('DELETE FROM kv WHERE key IN (?, ?)', [ACTIVE_SESSION_KEY, ACTIVE_EXTRAS_KEY]);
         return;
       }
       await ctx.db.run(
         'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
         [ACTIVE_SESSION_KEY, JSON.stringify(session)],
+      );
+    },
+
+    /** Parsed JSON saved with the active workout (validated by the caller), or null. */
+    async loadActiveExtras(): Promise<unknown> {
+      const row = await ctx.db.get<{ value: string }>('SELECT value FROM kv WHERE key = ?', [ACTIVE_EXTRAS_KEY]);
+      if (!row) return null;
+      try {
+        return JSON.parse(row.value) as unknown;
+      } catch {
+        return null;
+      }
+    },
+
+    async saveActiveExtras(extras: unknown): Promise<void> {
+      await ctx.db.run(
+        'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        [ACTIVE_EXTRAS_KEY, JSON.stringify(extras)],
       );
     },
   };

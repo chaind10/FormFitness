@@ -122,7 +122,7 @@ describe('errorResponse', () => {
 
 describe('cleanText', () => {
   it('removes control, zero-width and line-separator characters', () => {
-    expect(cleanText('  pea\u0000nut​  butter \n ')).toBe('pea nut butter');
+    expect(cleanText('  pea\u0000nut\u200b  butter\u2028\n ')).toBe('pea nut butter');
   });
 });
 

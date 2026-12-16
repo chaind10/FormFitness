@@ -1,0 +1,67 @@
+import { useQuery } from '@tanstack/react-query';
+
+import type { RoutineDraft } from '@/features/workouts/repository';
+import type { WorkoutSession } from '@/features/workouts/types';
+import { useData } from '@/services/data/DataProvider';
+import { useRepoMutation } from '@/services/data/mutation';
+
+export function useRoutines(options: { includeArchived?: boolean } = {}) {
+  const { repos } = useData();
+  return useQuery({
+    queryKey: ['routines', 'list', Boolean(options.includeArchived)],
+    queryFn: () => repos.workouts.listRoutines(options),
+  });
+}
+
+export function useRoutine(id: string | undefined) {
+  const { repos } = useData();
+  return useQuery({ queryKey: ['routines', 'one', id], queryFn: () => (id ? repos.workouts.getRoutine(id) : null), enabled: Boolean(id) });
+}
+
+export function useSaveRoutine() {
+  return useRepoMutation((repos, v: { draft: RoutineDraft; id?: string }) => repos.workouts.saveRoutine(v.draft, v.id), ['routines']);
+}
+
+export function useDuplicateRoutine() {
+  return useRepoMutation((repos, id: string) => repos.workouts.duplicateRoutine(id), ['routines']);
+}
+
+export function useArchiveRoutine() {
+  return useRepoMutation((repos, v: { id: string; archived: boolean }) => repos.workouts.setRoutineArchived(v.id, v.archived), ['routines']);
+}
+
+export function useReorderRoutines() {
+  return useRepoMutation((repos, ids: readonly string[]) => repos.workouts.reorderRoutines(ids), ['routines']);
+}
+
+export function useRemoveRoutine() {
+  return useRepoMutation((repos, id: string) => repos.workouts.removeRoutine(id), ['routines']);
+}
+
+export function useSessions(range: { from?: string; to?: string; limit?: number } = {}) {
+  const { repos } = useData();
+  return useQuery({
+    queryKey: ['workout_sessions', 'list', range.from ?? null, range.to ?? null, range.limit ?? null],
+    queryFn: () => repos.workouts.listSessions(range),
+  });
+}
+
+export function useSession(id: string | undefined) {
+  const { repos } = useData();
+  return useQuery({ queryKey: ['workout_sessions', 'one', id], queryFn: () => (id ? repos.workouts.getSession(id) : null), enabled: Boolean(id) });
+}
+
+export function useSaveCompletedSession() {
+  return useRepoMutation((repos, session: WorkoutSession) => repos.workouts.saveCompletedSession(session), ['workout_sessions']);
+}
+
+export function useUpdateSessionDetails() {
+  return useRepoMutation(
+    (repos, v: { id: string; patch: { name?: string; notes?: string | null; rating?: number | null } }) => repos.workouts.updateSessionDetails(v.id, v.patch),
+    ['workout_sessions'],
+  );
+}
+
+export function useRemoveSession() {
+  return useRepoMutation((repos, id: string) => repos.workouts.removeSession(id), ['workout_sessions']);
+}

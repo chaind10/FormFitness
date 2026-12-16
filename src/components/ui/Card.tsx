@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { PressableScale } from '@/components/ui/PressableScale';
+import { useTheme } from '@/theme/ThemeProvider';
+import { RADII, SPACING } from '@/theme/tokens';
+
+export interface CardProps {
+  children: ReactNode;
+  variant?: 'surface' | 'elevated' | 'outline';
+  onPress?: () => void;
+  onLongPress?: () => void;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  padded?: boolean;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function Card({
+  children,
+  variant = 'surface',
+  onPress,
+  onLongPress,
+  accessibilityLabel,
+  accessibilityHint,
+  padded = true,
+  testID,
+  style,
+}: CardProps) {
+  const { colors, scheme } = useTheme();
+  const containerStyle: StyleProp<ViewStyle> = [
+    styles.base,
+    padded ? styles.padded : null,
+    {
+      backgroundColor: variant === 'elevated' ? colors.elevated : variant === 'outline' ? 'transparent' : colors.surface,
+      borderColor: colors.border,
+      borderWidth: variant === 'outline' || (scheme === 'light' && variant === 'surface') ? StyleSheet.hairlineWidth * 2 : 0,
+    },
+    style,
+  ];
+
+  if (onPress || onLongPress) {
+    return (
+      <PressableScale
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        pressedOverlay
+        pressedScale={0.99}
+        style={containerStyle}
+      >
+        {children}
+      </PressableScale>
+    );
+  }
+  return (
+    <View testID={testID} style={containerStyle} accessibilityLabel={accessibilityLabel}>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: { borderRadius: RADII.card },
+  padded: { padding: SPACING.card },
+});
