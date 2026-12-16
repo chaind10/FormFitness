@@ -108,6 +108,24 @@ export function formatWeight(kg: number | null | undefined, system: UnitSystem, 
   return `${formatNumber(weightFromKg(kg, system), decimals)} ${weightUnitLabel(system)}`;
 }
 
+/** Body lengths (waist and similar): centimetres, or inches in imperial. */
+export function lengthFromCm(cm: number, system: UnitSystem): number {
+  return system === 'imperial' ? cm / CM_PER_INCH : cm;
+}
+
+export function lengthToCm(value: number, system: UnitSystem): number {
+  return system === 'imperial' ? value * CM_PER_INCH : value;
+}
+
+export function lengthUnitLabel(system: UnitSystem): 'cm' | 'in' {
+  return system === 'imperial' ? 'in' : 'cm';
+}
+
+export function formatLength(cm: number | null | undefined, system: UnitSystem, decimals = 1): string {
+  if (cm === null || cm === undefined || !Number.isFinite(cm)) return '—';
+  return `${formatNumber(lengthFromCm(cm, system), decimals)} ${lengthUnitLabel(system)}`;
+}
+
 export function formatHeight(cm: number | null | undefined, system: UnitSystem): string {
   if (cm === null || cm === undefined || !Number.isFinite(cm)) return '—';
   if (system === 'imperial') {

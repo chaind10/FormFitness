@@ -138,6 +138,21 @@ export function formatDayShort(key: DayKey, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(dayKeyToDate(key));
 }
 
+/** History label: "Mon, Dec 14" within the current year, "Dec 14, 2025" for other years. */
+export function formatDayInHistory(key: DayKey, today: DayKey, locale?: string): string {
+  const sameYear = key.slice(0, 4) === today.slice(0, 4);
+  const options: Intl.DateTimeFormatOptions = sameYear
+    ? { weekday: 'short', month: 'short', day: 'numeric' }
+    : { month: 'short', day: 'numeric', year: 'numeric' };
+  return new Intl.DateTimeFormat(locale, options).format(dayKeyToDate(key));
+}
+
+/** For use inside a sentence: "today", "yesterday", "tomorrow", or the date itself. */
+export function relativeDayPhrase(key: DayKey, today: DayKey, locale?: string): string {
+  const label = relativeDayLabel(key, today, locale);
+  return Math.abs(diffInDays(today, key)) <= 1 ? label.toLowerCase() : label;
+}
+
 export function weekdayInitial(weekday: Weekday, locale?: string): string {
   // 2023-01-01 was a Sunday.
   const date = new Date(2023, 0, 1 + weekday);
