@@ -1,0 +1,26 @@
+// https://docs.expo.dev/guides/using-eslint/
+const { defineConfig } = require('eslint/config');
+const expoConfig = require('eslint-config-expo/flat');
+
+module.exports = defineConfig([
+  expoConfig,
+  {
+    ignores: ['dist/*', 'supabase/functions/**/index.ts', 'supabase/functions/**/handler.ts', 'coverage/*', '.expo/*'],
+  },
+  {
+    rules: {
+      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'prefer-const': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'react/no-danger': 'error',
+    },
+  },
+  {
+    files: ['tests/**/*', 'scripts/**/*', '*.config.js'],
+    rules: { 'no-console': 'off' },
+  },
+]);
