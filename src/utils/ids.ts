@@ -12,3 +12,8 @@ export function createId(): string {
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
 }
+
+/** Deep copy for plain JSON data (records, sessions). Hermes has no structuredClone. */
+export function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}

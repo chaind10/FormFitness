@@ -70,3 +70,39 @@ export function validateSetValues(set: WorkoutSet): string | null {
   if (result.success) return null;
   return result.error.issues[0]?.message ?? 'Invalid set.';
 }
+
+export const SetTargetSchema = z
+  .object({
+    setType: z.enum(SET_TYPES),
+    repsMin: z.number().int().min(0).max(SET_LIMITS.maxReps).nullable(),
+    repsMax: z.number().int().min(0).max(SET_LIMITS.maxReps).nullable(),
+    weightKg: z.number().min(0).max(SET_LIMITS.maxWeightKg).nullable(),
+    durationSeconds: z.number().int().min(0).max(SET_LIMITS.maxDurationSeconds).nullable(),
+    distanceM: z.number().min(0).max(SET_LIMITS.maxDistanceM).nullable(),
+  })
+  .refine((t) => t.repsMin === null || t.repsMax === null || t.repsMin <= t.repsMax, {
+    message: 'The lowest rep target must not be above the highest.',
+    path: ['repsMax'],
+  });
+
+export const ROUTINE_LIMITS = { maxExercises: 50, maxTargets: 30, maxName: 80, maxNotes: 2000 } as const;
+
+/** Mirrors the routines table limits. Exercise snapshots are produced by the app, not typed. */
+export const RoutineDraftSchema = z.object({
+  name: z.string().trim().min(1, 'Name your routine.').max(ROUTINE_LIMITS.maxName, 'Use 80 characters or fewer.'),
+  notes: z.string().trim().max(ROUTINE_LIMITS.maxNotes, 'Use 2,000 characters or fewer.').nullable(),
+  scheduledWeekdays: z.array(z.number().int().min(0).max(6)).max(7),
+  exercises: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        exerciseId: z.string().min(1).max(80),
+        snapshot: z.object({ id: z.string(), name: z.string().min(1).max(120) }).passthrough(),
+        supersetGroup: z.number().int().min(1).max(50).nullable(),
+        restSeconds: z.number().int().min(0).max(3600).nullable(),
+        notes: z.string().max(1000, 'Exercise notes must be 1,000 characters or fewer.').nullable(),
+        targets: z.array(SetTargetSchema).max(ROUTINE_LIMITS.maxTargets, 'Up to 30 sets per exercise.'),
+      }),
+    )
+    .max(ROUTINE_LIMITS.maxExercises, 'Up to 50 exercises per routine.'),
+});

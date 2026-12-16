@@ -79,7 +79,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 96,
       },
     ],
-    'expo-sqlite',
+    // On-device data is encrypted at rest with SQLCipher; the key lives in the secure keychain/keystore.
+    ['expo-sqlite', { useSQLCipher: true }],
     ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
     'expo-localization',
     'expo-sharing',

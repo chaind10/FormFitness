@@ -1,5 +1,5 @@
 import { normalizeBarcode } from '@shared/gtin.ts';
-import { energyFromMacros, type Nutrients } from '@shared/food-model.ts';
+import { energyFromMacros, NUTRIENTS, type Nutrients } from '@shared/food-model.ts';
 import { z } from 'zod';
 
 const optionalAmount = (max: number, label: string) =>
@@ -49,6 +49,29 @@ export const CustomFoodSchema = z
     }
     if (v.saturatedFatG !== null && v.fatG !== null && v.saturatedFatG > v.fatG + 0.1) {
       ctx.addIssue({ code: 'custom', path: ['saturatedFatG'], message: 'Saturated fat cannot be more than total fat.' });
+    }
+    // Physically impossible densities usually mean the serving size was typed wrong
+    // (pure fat has about 900 kcal per 100 g).
+    const per100 = 100 / v.servingAmount;
+    const checks: Array<[keyof typeof NUTRIENTS, number | null, string]> = [
+      ['energy_kcal', v.energyKcal, 'energyKcal'],
+      ['protein_g', v.proteinG, 'proteinG'],
+      ['carbs_g', v.carbsG, 'carbsG'],
+      ['fat_g', v.fatG, 'fatG'],
+      ['fiber_g', v.fiberG, 'fiberG'],
+      ['sugars_g', v.sugarsG, 'sugarsG'],
+      ['saturated_fat_g', v.saturatedFatG, 'saturatedFatG'],
+      ['sodium_mg', v.sodiumMg, 'sodiumMg'],
+    ];
+    for (const [key, value, path] of checks) {
+      if (value !== null && value * per100 > NUTRIENTS[key].maxPer100 * 1.02) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [path],
+          message: `${NUTRIENTS[key].label} is too high for a ${v.servingAmount} ${v.baseUnit} serving. Check the serving size.`,
+        });
+        break;
+      }
     }
   });
 

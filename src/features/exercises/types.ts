@@ -189,3 +189,10 @@ export function toExerciseSnapshot(e: Exercise): ExerciseSnapshot {
     category: e.category,
   };
 }
+
+export interface ExerciseFavorite {
+  id: string;
+  exerciseId: string;
+  createdAt: string;
+  updatedAt: string;
+}

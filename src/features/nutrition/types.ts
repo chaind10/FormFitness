@@ -1,4 +1,4 @@
-import type { BaseUnit, FoodSource, Nutrients } from '@shared/food-model.ts';
+import type { BaseUnit, FoodSource, Nutrients, ServingOption } from '@shared/food-model.ts';
 
 import type { DayKey } from '@/utils/dates';
 
@@ -60,6 +60,27 @@ export interface Recipe {
   cookedWeightG: number | null;
   instructions: string | null;
   ingredients: RecipeIngredient[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FoodFavorite {
+  id: string;
+  food: FoodSnapshot;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A food the user created. Exposed to the rest of the app as a FoodItem with id `custom:<id>`. */
+export interface CustomFoodRecord {
+  id: string;
+  name: string;
+  brand: string | null;
+  barcode: string | null;
+  baseUnit: BaseUnit;
+  nutrientsPer100: Nutrients;
+  servings: ServingOption[];
+  defaultServingId: string;
   createdAt: string;
   updatedAt: string;
 }
