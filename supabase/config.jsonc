@@ -191,6 +191,8 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
+    // LOCAL DEVELOPMENT ONLY: `exp://**` and `http://localhost:8081/**` serve Expo dev builds. Never
+    // copy them to the hosted project; see docs/SECURITY.md#production-lockdown.
     "additional_redirect_urls": ["form://auth/callback", "form://auth/reset-password", "exp://**", "http://localhost:8081/**"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,

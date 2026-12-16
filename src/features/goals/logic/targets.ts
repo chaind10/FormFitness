@@ -21,6 +21,7 @@ import type {
   PrimaryGoal,
   Sex,
 } from '@/features/profile/types';
+import { InputRangeError } from '@/utils/errors';
 import { clamp } from '@/utils/numbers';
 
 export const ADULT_AGE = 18;
@@ -157,7 +158,7 @@ export function estimateTargets(input: TargetInput): TargetEstimate {
   if (input.activityLevel === null) missing.push('activity');
 
   if (input.ageYears !== null && input.ageYears < MIN_SUPPORTED_AGE) {
-    throw new RangeError('FORM is not available for people under 13.');
+    throw new InputRangeError('FORM is not available for people under 13.');
   }
 
   let restingKcal: number | null = null;

@@ -3,6 +3,7 @@
  * Server column limits are mirrored by client validation, so rows normally never get rejected.
  */
 import { NUTRIENT_KEYS, type Nutrients, type ServingOption } from '@shared/food-model.ts';
+import { safeOffImageUrl } from '@shared/normalize-off.ts';
 
 import type { Exercise, ExerciseFavorite } from '@/features/exercises/types';
 import {
@@ -39,6 +40,7 @@ import {
   type Profile,
   SEXES,
 } from '@/features/profile/types';
+import { normalizeWidgets } from '@/features/profile/logic/dashboard-widgets';
 import type { BodyMeasurement } from '@/features/progress/types';
 import type { Routine, RoutineExercise, SessionExercise, WorkoutSession } from '@/features/workouts/types';
 import type { SqlParam } from '@/services/database/types';
@@ -62,6 +64,7 @@ import {
   strOrNull,
 } from '@/services/sync/coerce';
 import { toDayKey, type Weekday } from '@/utils/dates';
+import { stripUnsafeText } from '@/utils/text';
 
 export interface SyncEntity {
   id: string;
@@ -146,7 +149,7 @@ function foodSnapshot(value: unknown): FoodSnapshot | null {
     servingId: str(f.servingId, 'serving'),
     servingLabel: str(f.servingLabel, `${servingAmount} g`),
     servingAmount,
-    imageUrl: strOrNull(f.imageUrl),
+    imageUrl: safeOffImageUrl(f.imageUrl) ?? null,
   };
 }
 
@@ -159,22 +162,28 @@ function servingOptions(value: unknown): ServingOption[] {
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
+/** The same rules the profile editor applies: 1–8 meals, unique keys, plain non-empty names. */
 function mealSlots(value: unknown): MealSlot[] {
-  const slots = arr(value)
-    .map(obj)
-    .filter((s) => typeof s.key === 'string' && /^[a-z0-9_]{1,40}$/.test(s.key) && typeof s.name === 'string')
-    .map((s) => ({ key: str(s.key), name: str(s.name).slice(0, 40) }));
+  const seen = new Set<string>();
+  const slots: MealSlot[] = [];
+  for (const s of arr(value).map(obj)) {
+    if (typeof s.key !== 'string' || !/^[a-z0-9_]{1,40}$/.test(s.key) || seen.has(s.key) || typeof s.name !== 'string') continue;
+    const name = stripUnsafeText(s.name).slice(0, 40).trim();
+    if (!name) continue;
+    seen.add(s.key);
+    slots.push({ key: s.key, name });
+    if (slots.length === 8) break;
+  }
   return slots.length > 0 ? slots : DEFAULT_MEAL_SLOTS;
 }
 
+/** Saved order, no duplicates or unknown keys, then any widget the list doesn't mention (off). */
 function dashboardWidgets(value: unknown): DashboardWidgetSetting[] {
   const saved = arr(value)
     .map(obj)
     .filter((w) => typeof w.key === 'string' && (DASHBOARD_WIDGETS as readonly string[]).includes(w.key))
     .map((w) => ({ key: w.key as DashboardWidgetSetting['key'], enabled: bool(w.enabled, false) }));
-  // Keep the saved order and add widgets introduced in newer app versions at the end.
-  const missing = DEFAULT_DASHBOARD_WIDGETS.filter((d) => !saved.some((s) => s.key === d.key));
-  return [...saved, ...missing];
+  return saved.length > 0 ? normalizeWidgets(saved) : DEFAULT_DASHBOARD_WIDGETS;
 }
 
 export const profilesTable: SyncTable<Profile> = {
@@ -184,7 +193,7 @@ export const profilesTable: SyncTable<Profile> = {
   softDelete: false,
   toServer: (p) => ({
     id: p.id,
-    display_name: p.displayName?.trim() ? p.displayName.trim().slice(0, 80) : null,
+    display_name: p.displayName && stripUnsafeText(p.displayName) ? stripUnsafeText(p.displayName).slice(0, 80) : null,
     avatar_path: p.avatarPath,
     date_of_birth: p.dateOfBirth,
     sex: p.sex,
@@ -676,7 +685,6 @@ export const waterTable: SyncTable<WaterLog> = {
   },
 };
 
- 
 export const SYNC_TABLES: Readonly<Record<SyncTableName, SyncTable<any>>> = {
   profiles: profilesTable,
   exercises: exercisesTable,

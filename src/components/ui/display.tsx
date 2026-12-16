@@ -1,6 +1,6 @@
 /** Presentational building blocks: list rows, avatars, badges, sections, stat tiles and states. */
 import { Image } from 'expo-image';
-import { ChevronRight, CircleAlert, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -125,8 +125,10 @@ export function ListRow({
 export function initialsOf(name: string | null | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '';
-  const first = parts[0]!.charAt(0);
-  const last = parts.length > 1 ? parts[parts.length - 1]!.charAt(0) : '';
+  // Whole code points, so a name that starts with an emoji or a rare script isn't cut in half.
+  const firstChar = (word: string) => Array.from(word)[0] ?? '';
+  const first = firstChar(parts[0]!);
+  const last = parts.length > 1 ? firstChar(parts[parts.length - 1]!) : '';
   return (first + last).toUpperCase();
 }
 
@@ -147,10 +149,12 @@ export function Avatar({ name, uri, size = 40 }: AvatarProps) {
     >
       {uri ? (
         <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={150} />
-      ) : (
+      ) : initials ? (
         <Text variant={size >= 64 ? 'section' : 'supportingStrong'} color="progressText" maxFontSizeMultiplier={1.2}>
-          {initials || '·'}
+          {initials}
         </Text>
+      ) : (
+        <UserRound size={Math.round(size * 0.5)} color={colors.progressText} strokeWidth={2} />
       )}
     </View>
   );

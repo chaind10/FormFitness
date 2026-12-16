@@ -14,6 +14,7 @@ import { useSaveRoutine } from '@/features/workouts/hooks';
 import { ROUTINE_TEMPLATES, templateEquipment, templateToDraft, type RoutineTemplate } from '@/features/workouts/templates';
 import { SPACING } from '@/theme/tokens';
 import { createId } from '@/utils/ids';
+import { friendlyError } from '@/utils/errors';
 
 export function TemplatesSheet({ visible, onClose, available }: { visible: boolean; onClose: () => void; available: readonly Equipment[] }) {
   const exercises = useExercises();
@@ -32,7 +33,7 @@ export function TemplatesSheet({ visible, onClose, available }: { visible: boole
       toast.show(`Added "${routine.name}". Adjust it however you like.`, { tone: 'success' });
       router.push(`/routine/${routine.id}`);
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not add this routine.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not add this routine.'), { tone: 'error' });
     } finally {
       setBusy(null);
     }

@@ -21,6 +21,8 @@ function localStatus() {
   const raw = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
+    // No CLI telemetry from test runs unless the developer has opted in explicitly.
+    env: { ...process.env, DO_NOT_TRACK: process.env.DO_NOT_TRACK ?? '1' },
   });
   return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 }
@@ -211,6 +213,28 @@ try {
     expectError(await alice.client.from('profiles').update({ height_cm: 400 }).eq('id', alice.id));
     expectError(await alice.client.from('profiles').update({ equipment: ['laser'] }).eq('id', alice.id));
   });
+  await test('display names cannot hide text direction or control characters', async () => {
+    for (const name of ['Alice\u202eecilA', 'Line\nbreak', 'Zero\u200bwidth', 'Bell\u0007', 'Isolate\u2066x']) {
+      expectError(await alice.client.from('profiles').update({ display_name: name, updated_at: now() }).eq('id', alice.id), /display_name_plain_text|23514/);
+    }
+    const check = expectOk(await admin.from('profiles').select('display_name').eq('id', alice.id).single());
+    assert.equal(check.display_name, 'Alice Test');
+  });
+  await test('sign-up strips hidden characters from the shared name', async () => {
+    const created = await admin.auth.admin.createUser({
+      email: `mallory-${randomUUID().slice(0, 8)}@example.test`,
+      password,
+      email_confirm: true,
+      user_metadata: { display_name: '\u202e Mallory\u0007 \u200bTest\ufeff ' },
+    });
+    assert.equal(created.error, null, created.error?.message);
+    try {
+      const row = expectOk(await admin.from('profiles').select('display_name').eq('id', created.data.user.id).single());
+      assert.equal(row.display_name, 'Mallory Test');
+    } finally {
+      await admin.auth.admin.deleteUser(created.data.user.id);
+    }
+  });
   await test('valid profile updates are accepted', async () => {
     const rows = expectOk(
       await alice.client
@@ -283,6 +307,25 @@ try {
     );
     assert.equal(Number(second.quantity), 2);
     assert.ok(new Date(second.server_updated_at) > new Date(first.server_updated_at));
+  });
+  await test('the pull cursor pages strictly after (server_updated_at, id)', async () => {
+    // Mirrors cursorFilter() in src/services/sync/supabase-remote.ts, against the real PostgREST.
+    const entries = [0, 1, 2].map(() => diaryEntry(alice.id));
+    expectOk(await alice.client.from('diary_entries').insert(entries));
+    const page = (filter) => {
+      let q = alice.client.from('diary_entries').select('id, server_updated_at').eq('user_id', alice.id).order('server_updated_at').order('id');
+      if (filter) q = q.or(filter);
+      return q;
+    };
+    const all = expectOk(await page(null));
+    assert.ok(all.length >= 3);
+    const pivot = all[all.length - 2];
+    assert.match(pivot.server_updated_at, /[+-]\d{2}:\d{2}$/);
+    const after = expectOk(await page(`server_updated_at.gt."${pivot.server_updated_at}",and(server_updated_at.eq."${pivot.server_updated_at}",id.gt."${pivot.id}")`));
+    assert.deepEqual(
+      after.map((r) => r.id),
+      [all[all.length - 1].id],
+    );
   });
   await test('client clocks far in the future are clamped to server time', async () => {
     const entry = diaryEntry(alice.id, { updated_at: '2099-01-01T00:00:00Z' });

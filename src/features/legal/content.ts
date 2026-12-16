@@ -1,7 +1,7 @@
 /**
  * In-app summaries of the Terms and Privacy Policy. They describe what this build actually does.
  * The operator must publish the full, lawyer-reviewed documents and set EXPO_PUBLIC_TERMS_URL and
- * EXPO_PUBLIC_PRIVACY_URL so people can read them (see docs/RELEASE_CHECKLIST.md).
+ * EXPO_PUBLIC_PRIVACY_URL so people can read them (see docs/RELEASE.md).
  */
 export type LegalDoc = 'terms' | 'privacy';
 

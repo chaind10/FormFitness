@@ -149,7 +149,7 @@ export function formatDistance(meters: number | null | undefined, system: UnitSy
   return `${formatNumber(meters / 1000, 2)} km`;
 }
 
-/** Formats seconds as m:ss or h:mm:ss. Negative input is clamped to zero. */
+/** Formats seconds as mm:ss, or h:mm:ss from an hour. Negative input is clamped to zero. */
 export function formatDuration(totalSeconds: number | null | undefined): string {
   if (totalSeconds === null || totalSeconds === undefined || !Number.isFinite(totalSeconds)) return '—';
   const s = Math.max(0, Math.floor(totalSeconds));

@@ -11,6 +11,7 @@ import {
   SEXES,
 } from '@/features/profile/types';
 import { ageOn, isValidDayKey, toDayKey, type DayKey } from '@/utils/dates';
+import { hasUnsafeText } from '@/utils/text';
 
 export const MIN_AGE = 13;
 export const MAX_AGE = 100;
@@ -18,7 +19,12 @@ export const MAX_AGE = 100;
 /** The same limits are enforced by the database (supabase/migrations). */
 export const ProfileUpdateSchema = z
   .object({
-    displayName: z.string().trim().max(80, 'Use 80 characters or fewer.').nullable(),
+    displayName: z
+      .string()
+      .trim()
+      .max(80, 'Use 80 characters or fewer.')
+      .refine((v) => !hasUnsafeText(v), 'Remove unsupported characters.')
+      .nullable(),
     dateOfBirth: z
       .string()
       .nullable()
@@ -68,7 +74,8 @@ export function mealKeyFromName(name: string, existing: readonly string[]): stri
       .replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '')
-      .slice(0, 32) || 'meal';
+      .slice(0, 32)
+      .replace(/_+$/, '') || 'meal';
   let key = base;
   for (let i = 2; existing.includes(key); i++) key = `${base}_${i}`;
   return key;

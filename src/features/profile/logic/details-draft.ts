@@ -125,7 +125,8 @@ export function validateDraft(draft: DetailsDraft, today: DayKey): { errors: Det
 /** True when the weight typed differs from the latest recorded one by at least 0.05 kg. */
 export function weightChanged(weightKg: number | null, latestKg: number | null): boolean {
   if (weightKg === null) return false;
-  return latestKg === null || Math.abs(weightKg - latestKg) >= 0.05;
+  // The small allowance absorbs floating-point error (80.05 − 80 is 0.04999… in binary).
+  return latestKg === null || Math.abs(weightKg - latestKg) >= 0.05 - 1e-9;
 }
 
 function unique<T>(values: readonly T[]): T[] {

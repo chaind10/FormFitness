@@ -29,6 +29,7 @@ import {
 import { EQUIPMENT_LABELS, EXPERIENCE_LABELS, options } from '@/features/profile/labels';
 import type { Equipment, ExperienceLevel } from '@/features/profile/types';
 import { SPACING } from '@/theme/tokens';
+import { friendlyError } from '@/utils/errors';
 
 interface Draft {
   name: string;
@@ -139,7 +140,7 @@ function CustomExerciseForm({ existing }: { existing: Exercise | null }) {
       if (existing) router.back();
       else router.replace(`/exercises/${encodeURIComponent(saved.id)}`);
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not save the exercise.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not save the exercise.'), { tone: 'error' });
     }
   };
 

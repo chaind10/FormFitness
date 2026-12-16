@@ -33,6 +33,7 @@ import type { Weekday } from '@/utils/dates';
 import { weekdayShort } from '@/utils/dates';
 import { createId } from '@/utils/ids';
 import { formatDuration } from '@/utils/units';
+import { friendlyError } from '@/utils/errors';
 
 const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 const COMPACT_ROW = 64;
@@ -189,7 +190,7 @@ function RoutineBuilder({ existing, profile }: { existing: Routine | null; profi
       if (router.canGoBack()) router.back();
       else router.replace('/train');
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Could not save the routine.');
+      setFormError(friendlyError(e, 'Could not save the routine.'));
     }
   };
 

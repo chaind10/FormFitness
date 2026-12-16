@@ -5,10 +5,12 @@
  */
 import { isFoodItemLike, sanitizeNutrients, type FoodItem, type ServingOption } from '@shared/food-model.ts';
 import { normalizeBarcode } from '@shared/gtin.ts';
+import { safeOffImageUrl } from '@shared/normalize-off.ts';
 
 import { normalizeSearchText } from '@/features/exercises/logic/library';
 import { REFERENCE_FOODS } from '@/features/nutrition/catalog/reference-foods';
 import { getSupabase } from '@/services/supabase/client';
+import { stripUnsafeText } from '@/utils/text';
 
 export type RemoteStatus = 'ok' | 'offline' | 'unavailable' | 'not_found' | 'rate_limited' | 'local';
 
@@ -17,7 +19,7 @@ const ID_RE = /^(usda|off|custom|recipe|bundled):[A-Za-z0-9._-]{1,64}$/;
 
 function cleanText(value: unknown, max = MAX_TEXT): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const cleaned = value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, '').trim();
+  const cleaned = stripUnsafeText(value);
   return cleaned ? cleaned.slice(0, max) : undefined;
 }
 
@@ -55,7 +57,10 @@ export function sanitizeFoodItem(value: unknown): FoodItem | null {
   if (barcode) item.barcode = barcode;
   const attribution = cleanText(value.attribution, 200);
   if (attribution) item.attribution = attribution;
-  if (typeof value.imageUrl === 'string' && /^https:\/\/[^\s]{1,500}$/.test(value.imageUrl)) item.imageUrl = value.imageUrl;
+  // Only images from the hosts the server allows, so a bad response can't make the app load
+  // (and reveal the person's IP address to) an arbitrary site.
+  const imageUrl = safeOffImageUrl(value.imageUrl);
+  if (imageUrl) item.imageUrl = imageUrl;
   if (value.isIncomplete === true || item.nutrientsPer100.energy_kcal === undefined) item.isIncomplete = true;
   return item;
 }
@@ -78,7 +83,13 @@ export function referenceFood(id: string): FoodItem | null {
 async function invokeFoods(body: Record<string, unknown>): Promise<{ data: unknown; status: RemoteStatus }> {
   const sb = getSupabase();
   if (!sb) return { data: null, status: 'local' };
-  const { data, error } = await sb.functions.invoke('foods', { body });
+  let result: Awaited<ReturnType<typeof sb.functions.invoke>>;
+  try {
+    result = await sb.functions.invoke('foods', { body });
+  } catch {
+    return { data: null, status: 'unavailable' };
+  }
+  const { data, error } = result;
   if (!error) return { data, status: 'ok' };
   const name = (error as { name?: string }).name;
   if (name === 'FunctionsFetchError') return { data: null, status: 'offline' };

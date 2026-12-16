@@ -13,6 +13,7 @@ import type { Profile } from '@/features/profile/types';
 import { useLatestWeight } from '@/features/progress/hooks';
 import { SPACING } from '@/theme/tokens';
 import { toDayKey } from '@/utils/dates';
+import { friendlyError } from '@/utils/errors';
 
 export default function PersonalizeStep() {
   const profile = useProfile();
@@ -59,7 +60,7 @@ function PersonalizeForm({ profile, latestWeightKg }: { profile: Profile; latest
       });
       router.push('/onboarding/targets');
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not save your details.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not save your details.'), { tone: 'error' });
     }
   };
 

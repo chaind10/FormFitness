@@ -25,11 +25,12 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
-jest.mock('expo-crypto', () => ({
-  randomUUID: () => require('node:crypto').randomUUID(),
-  digestStringAsync: jest.fn(async (_alg: string, value: string) =>
-    require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  ),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  getRandomBytes: (n: number) => new Uint8Array(require('node:crypto').randomBytes(n)),
-}));
+jest.mock('expo-crypto', () => {
+  const crypto = jest.requireActual<typeof import('node:crypto')>('node:crypto');
+  return {
+    randomUUID: () => crypto.randomUUID(),
+    digestStringAsync: jest.fn(async (_alg: string, value: string) => crypto.createHash('sha256').update(value).digest('hex')),
+    CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+    getRandomBytes: (n: number) => new Uint8Array(crypto.randomBytes(n)),
+  };
+});

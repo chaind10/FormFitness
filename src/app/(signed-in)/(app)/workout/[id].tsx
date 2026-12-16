@@ -29,6 +29,7 @@ import { RADII, SPACING } from '@/theme/tokens';
 import { formatDayLong } from '@/utils/dates';
 import { createId } from '@/utils/ids';
 import { formatDistance, formatDurationWords } from '@/utils/units';
+import { friendlyError } from '@/utils/errors';
 
 const FEELINGS = ['Rough', 'Hard', 'OK', 'Good', 'Great'] as const;
 
@@ -90,7 +91,7 @@ function WorkoutDetail({ session, profile, justFinished }: { session: WorkoutSes
       setEditing(null);
       toast.show('Workout updated.', { tone: 'success' });
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not update the workout.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not update the workout.'), { tone: 'error' });
     }
   };
 
@@ -117,7 +118,7 @@ function WorkoutDetail({ session, profile, justFinished }: { session: WorkoutSes
       toast.show(`Saved "${routine.name}" as a routine.`, { tone: 'success' });
       router.push(`/routine/${routine.id}`);
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not create the routine.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not create the routine.'), { tone: 'error' });
     }
   };
 

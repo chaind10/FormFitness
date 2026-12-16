@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { normalizeWidgets } from '@/features/profile/logic/dashboard-widgets';
 import { ProfileUpdateSchema, type ProfileUpdate, type ProfileUpdateInput } from '@/features/profile/schemas';
 import { createDefaultProfile, DASHBOARD_WIDGETS, REMINDER_TIME_RE, type Profile } from '@/features/profile/types';
 import { NotFoundError, type RepoContext, validate } from '@/services/data/context';
@@ -48,6 +49,8 @@ export function createProfileRepository(ctx: RepoContext) {
       if (extra.avatarPath && !extra.avatarPath.startsWith(`${ctx.userId}/`)) {
         throw new Error('Avatar must be stored in your own folder.');
       }
+      // Stored in the same normalised form every device reads back from the server.
+      if (extra.dashboardWidgets) extra.dashboardWidgets = normalizeWidgets(extra.dashboardWidgets);
       return ctx.db.transaction(async (tx) => {
         const current = await readRecord(tx, profilesTable, ctx.userId, ctx.userId);
         if (!current) throw new NotFoundError('Your profile');

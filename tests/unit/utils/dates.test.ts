@@ -6,12 +6,15 @@ import {
   dayPartForHour,
   dayRange,
   diffInDays,
+  formatDayInHistory,
   greetingFor,
   isValidDayKey,
   relativeDayLabel,
+  relativeDayPhrase,
   startOfWeek,
   toDayKey,
   weekDays,
+  weekdayLong,
   weekdayOf,
   type DayKey,
 } from '@/utils/dates';
@@ -131,5 +134,40 @@ describe('greetings and labels', () => {
     expect(relativeDayLabel(k('2026-12-15'), today)).toBe('Yesterday');
     expect(relativeDayLabel(k('2026-12-17'), today)).toBe('Tomorrow');
     expect(relativeDayLabel(k('2026-12-10'), today, 'en-US')).toMatch(/Dec/);
+  });
+});
+
+describe('history and sentence labels', () => {
+  const today = k('2026-12-16');
+
+  it('shows the weekday within the current year and the year otherwise', () => {
+    expect(formatDayInHistory(k('2026-12-14'), today, 'en-US')).toBe('Mon, Dec 14');
+    expect(formatDayInHistory(k('2026-01-01'), today, 'en-US')).toBe('Thu, Jan 1');
+    expect(formatDayInHistory(k('2025-12-31'), today, 'en-US')).toBe('Dec 31, 2025');
+    expect(formatDayInHistory(k('2027-01-02'), today, 'en-US')).toBe('Jan 2, 2027');
+  });
+
+  it('lowercases relative words inside a sentence, but not dates', () => {
+    expect(relativeDayPhrase(today, today, 'en-US')).toBe('today');
+    expect(relativeDayPhrase(k('2026-12-15'), today, 'en-US')).toBe('yesterday');
+    expect(relativeDayPhrase(k('2026-12-17'), today, 'en-US')).toBe('tomorrow');
+    expect(relativeDayPhrase(k('2026-12-10'), today, 'en-US')).toBe('Thu, Dec 10');
+  });
+
+  it('crosses year boundaries correctly', () => {
+    expect(relativeDayPhrase(k('2026-12-31'), k('2027-01-01'), 'en-US')).toBe('yesterday');
+    expect(relativeDayPhrase(k('2028-02-29'), k('2028-03-01'), 'en-US')).toBe('yesterday');
+  });
+
+  it('names every weekday, starting from Sunday', () => {
+    expect(([0, 1, 2, 3, 4, 5, 6] as const).map((d) => weekdayLong(d, 'en-US'))).toEqual([
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ]);
   });
 });

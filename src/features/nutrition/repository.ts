@@ -133,7 +133,7 @@ export function createNutritionRepository(ctx: RepoContext) {
   }
 
   const diary = {
-    listDay(day: DayKey): Promise<DiaryEntry[]> {
+    async listDay(day: DayKey): Promise<DiaryEntry[]> {
       assertDay(day);
       return listRecords(ctx.db, diaryTable, ctx.userId, {
         where: 'day = ?',
@@ -142,7 +142,7 @@ export function createNutritionRepository(ctx: RepoContext) {
       });
     },
 
-    listRange(from: DayKey, to: DayKey): Promise<DiaryEntry[]> {
+    async listRange(from: DayKey, to: DayKey): Promise<DiaryEntry[]> {
       assertDay(from);
       assertDay(to);
       return listRecords(ctx.db, diaryTable, ctx.userId, {
@@ -259,7 +259,7 @@ export function createNutritionRepository(ctx: RepoContext) {
   };
 
   const water = {
-    listDay(day: DayKey): Promise<WaterLog[]> {
+    async listDay(day: DayKey): Promise<WaterLog[]> {
       assertDay(day);
       return listRecords(ctx.db, waterTable, ctx.userId, { where: 'day = ?', params: [day], orderBy: 'updated_at' });
     },

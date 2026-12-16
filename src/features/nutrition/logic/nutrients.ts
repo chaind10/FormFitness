@@ -16,6 +16,7 @@ import {
 } from '@shared/food-model.ts';
 
 import type { DiaryEntry, FoodSnapshot, Recipe, RecipeIngredient } from '@/features/nutrition/types';
+import { InputRangeError } from '@/utils/errors';
 
 export const MAX_ENTRY_AMOUNT = 10_000; // g or ml in a single entry
 export const MAX_QUANTITY = 100; // servings in a single entry
@@ -83,7 +84,7 @@ export function snapshotFood(food: FoodItem, serving: ServingOption): FoodSnapsh
 /** Computes amount and nutrients for an entry. Throws on invalid quantities. */
 export function computeEntry(food: FoodSnapshot, quantity: number): { amount: number; nutrients: Nutrients } {
   const problem = validateQuantity(quantity, food.servingAmount);
-  if (problem) throw new RangeError(problem);
+  if (problem) throw new InputRangeError(problem);
   const amount = roundNutrient(quantity * food.servingAmount);
   return { amount, nutrients: scaleNutrients(food.nutrientsPer100, amount) };
 }
@@ -126,13 +127,13 @@ export interface RecipeNutrition {
 
 export function computeRecipeNutrition(recipe: Pick<Recipe, 'servings' | 'cookedWeightG' | 'ingredients'>): RecipeNutrition {
   if (!Number.isInteger(recipe.servings) || recipe.servings < 1 || recipe.servings > 100) {
-    throw new RangeError('A recipe must make between 1 and 100 servings.');
+    throw new InputRangeError('A recipe must make between 1 and 100 servings.');
   }
-  if (recipe.ingredients.length === 0) throw new RangeError('Add at least one ingredient.');
+  if (recipe.ingredients.length === 0) throw new InputRangeError('Add at least one ingredient.');
   const rawWeight = recipe.ingredients.reduce((sum, i: RecipeIngredient) => sum + i.amount, 0);
-  if (!(rawWeight > 0)) throw new RangeError('Ingredients must have a weight.');
+  if (!(rawWeight > 0)) throw new InputRangeError('Ingredients must have a weight.');
   if (recipe.cookedWeightG !== null && (!(recipe.cookedWeightG > 0) || recipe.cookedWeightG > 50_000)) {
-    throw new RangeError('Cooked weight must be between 1 g and 50 kg.');
+    throw new InputRangeError('Cooked weight must be between 1 g and 50 kg.');
   }
   const totals = sumNutrients(recipe.ingredients.map((i) => scaleNutrients(i.food.nutrientsPer100, i.amount))).totals;
   const finalWeight = recipe.cookedWeightG ?? rawWeight;

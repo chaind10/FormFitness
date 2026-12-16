@@ -10,6 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 import { getSupabase } from '@/services/supabase/client';
+import { isUuid } from '@/utils/ids';
 
 const BUCKET = 'avatars';
 const MAX_SIDE = 512;
@@ -75,7 +76,8 @@ async function toUploadBytes(uri: string): Promise<ArrayBuffer> {
 export async function uploadAvatar(userId: string, uri: string): Promise<string> {
   const supabase = getSupabase();
   if (!supabase) throw new AvatarError('Profile photos need an account. Sign in to add one.');
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new AvatarError('Your account could not be verified. Sign in again.');
+  // The folder name is the account id; anything else would be refused by the storage policies.
+  if (!isUuid(userId)) throw new AvatarError('Your account could not be verified. Sign in again.');
   const bytes = await toUploadBytes(uri);
   // A new name each time, so cached copies of the old photo are never shown.
   const path = `${userId.toLowerCase()}/avatar-${Date.now()}.jpg`;

@@ -4,20 +4,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
+import { reviewedMedia } from '@/features/exercises/logic/media';
 import type { Exercise } from '@/features/exercises/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
-
-/** Only bundled or https media that a qualified reviewer has signed off is ever shown. */
-export function reviewedMedia(exercise: Exercise): { start: string | null; end: string | null; attribution: string; license: string } | null {
-  const media = exercise.media;
-  if (!media?.reviewedAt) return null;
-  const safe = (uri: string | undefined) => (uri && /^https:\/\//i.test(uri) ? uri : null);
-  const start = safe(media.startImage);
-  const end = safe(media.endImage);
-  if (!start && !end) return null;
-  return { start, end, attribution: media.attribution, license: media.license };
-}
 
 export function ExerciseMediaCard({ exercise }: { exercise: Exercise }) {
   const { colors } = useTheme();

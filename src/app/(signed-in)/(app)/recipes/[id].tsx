@@ -113,7 +113,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe | null }) {
           setErrors((e) => ({ ...e, ingredients: undefined }));
           toast.show(`Added ${food.name}.`, { tone: 'success' });
         } catch (e) {
-          toast.show(e instanceof RangeError ? e.message : 'Could not add this ingredient.', { tone: 'error' });
+          toast.show(friendlyError(e, 'Could not add this ingredient.'), { tone: 'error' });
         }
       },
     });

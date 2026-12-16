@@ -3,9 +3,11 @@
  */
 import { createNutritionRepository } from '@/features/nutrition/repository';
 import { createProfileRepository } from '@/features/profile/repository';
+import { createDefaultProfile } from '@/features/profile/types';
 import { createWorkoutsRepository } from '@/features/workouts/repository';
 import { createRepoContext } from '@/services/data/context';
 import { createSyncEngine, type SyncEngine } from '@/services/sync/engine';
+import { writeRecord } from '@/services/sync/local-store';
 import { profilesTable, type SyncTableName } from '@/services/sync/tables';
 import type { DayKey } from '@/utils/dates';
 
@@ -68,11 +70,7 @@ describe('sync engine', () => {
     const phone = await device(server);
     await phone.workouts.saveCompletedSession(session([sessionExercise('push-up', [doneSet(null, 10)])]));
     await phone.nutrition.diary.add({ dayKey: DAY, mealKey: 'lunch', food: chicken, quantity: 1 });
-    await phone.ctx.db.transaction((tx) =>
-      import('@/services/sync/local-store').then(({ writeRecord }) =>
-        writeRecord(tx, profilesTable, USER, { ...require('@/features/profile/types').createDefaultProfile(USER, '2026-12-16T09:00:00.000Z') }),
-      ),
-    );
+    await phone.ctx.db.transaction((tx) => writeRecord(tx, profilesTable, USER, createDefaultProfile(USER, '2026-12-16T09:00:00.000Z')));
     await phone.engine.sync();
     expect(server.upsertCalls.map((c) => c.table)).toEqual(['profiles', 'workout_sessions', 'diary_entries']);
   });
@@ -134,6 +132,7 @@ describe('sync engine', () => {
     const phone = await device(server);
     const entry = await phone.nutrition.diary.add({ dayKey: DAY, mealKey: 'lunch', food: chicken, quantity: 1 });
     const remote = server.remoteFor(USER);
+    let edits = 0;
     const engine = createSyncEngine({
       db: phone.db,
       userId: USER,
@@ -141,7 +140,8 @@ describe('sync engine', () => {
         ...remote,
         async upsert(table, rows) {
           const stored = await remote.upsert(table, rows);
-          if (table === 'diary_entries') {
+          if (table === 'diary_entries' && edits === 0) {
+            edits += 1;
             phone.clock.advance(1000);
             await phone.nutrition.diary.update(entry.id, { quantity: 5 });
           }
@@ -153,6 +153,35 @@ describe('sync engine', () => {
     const [stored] = [...server.tables.get('diary_entries')!.values()];
     expect(Number(stored!.quantity)).toBe(5); // the follow-up edit was pushed in the same run
     expect(await engine.pendingCount()).toBe(0);
+  });
+
+  it('stops after a bounded number of batches when a record changes during every push', async () => {
+    const server = new FakeServer();
+    const phone = await device(server);
+    const entry = await phone.nutrition.diary.add({ dayKey: DAY, mealKey: 'lunch', food: chicken, quantity: 1 });
+    const remote = server.remoteFor(USER);
+    let pushes = 0;
+    const engine = createSyncEngine({
+      db: phone.db,
+      userId: USER,
+      config: { maxBatchesPerRun: 5 },
+      remote: {
+        ...remote,
+        async upsert(table, rows) {
+          const stored = await remote.upsert(table, rows);
+          if (table === 'diary_entries') {
+            pushes += 1;
+            phone.clock.advance(1000);
+            await phone.nutrition.diary.update(entry.id, { quantity: 1 + pushes });
+          }
+          return stored;
+        },
+      },
+    });
+    const report = await engine.sync();
+    expect(report.status).toBe('synced');
+    expect(pushes).toBe(5);
+    expect(await engine.pendingCount()).toBe(1); // the latest edit waits for the next run
   });
 
   it('parks records the server keeps rejecting without blocking the rest', async () => {
@@ -219,6 +248,23 @@ describe('sync engine', () => {
     expect(await tablet.nutrition.water.totalForDay(DAY)).toBe(2500);
     const again = await tablet.engine.sync();
     expect(again.pulled).toBe(0);
+  });
+
+  it('does not skip rows that share a server timestamp across a page boundary', async () => {
+    const server = new FakeServer();
+    // Five rows written in the same microsecond (possible with concurrent transactions).
+    const stamp = '2026-12-16T09:00:00.000001+00:00';
+    for (let i = 0; i < 5; i++) {
+      server.injectRow(
+        'water_logs',
+        { id: `00000000-0000-4000-8000-00000000000${i}`, user_id: USER, day: DAY, amount_ml: 100, logged_at: '2026-12-16T09:00:00.000Z', created_at: '2026-12-16T09:00:00.000Z', updated_at: '2026-12-16T09:00:00.000Z', deleted_at: null },
+        stamp,
+      );
+    }
+    const tablet = await device(server, { config: { pullPageSize: 2 } });
+    const report = await tablet.engine.sync();
+    expect(report.pulled).toBe(5);
+    expect(await tablet.nutrition.water.totalForDay(DAY)).toBe(500);
   });
 
   it('still receives a row that committed late with an older server timestamp', async () => {

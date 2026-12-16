@@ -143,10 +143,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Removes control characters and collapses whitespace. */
+/** Removes control, zero-width and bidirectional-override characters and collapses whitespace. */
 export function cleanText(value: string): string {
-   
-  return value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+  return value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2028\u2029\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export interface Logger {

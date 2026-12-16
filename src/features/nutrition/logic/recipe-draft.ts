@@ -6,6 +6,7 @@ import type { RecipeDraft } from '@/features/nutrition/repository';
 import { NUTRITION_LIMITS } from '@/features/nutrition/repository';
 import { computeEntry, computeRecipeNutrition, type RecipeNutrition } from '@/features/nutrition/logic/nutrients';
 import type { FoodSnapshot, Recipe } from '@/features/nutrition/types';
+import { InputRangeError } from '@/utils/errors';
 
 export function emptyRecipeDraft(): RecipeDraft {
   return { name: '', servings: 1, cookedWeightG: null, instructions: null, ingredients: [] };
@@ -24,7 +25,7 @@ export function recipeToDraft(recipe: Recipe): RecipeDraft {
 /** Adds an ingredient. Throws a RangeError for an invalid amount or when the recipe is full. */
 export function addIngredient(draft: RecipeDraft, food: FoodSnapshot, quantity: number): RecipeDraft {
   if (draft.ingredients.length >= NUTRITION_LIMITS.maxRecipeIngredients) {
-    throw new RangeError(`A recipe can have up to ${NUTRITION_LIMITS.maxRecipeIngredients} ingredients.`);
+    throw new InputRangeError(`A recipe can have up to ${NUTRITION_LIMITS.maxRecipeIngredients} ingredients.`);
   }
   const { amount } = computeEntry(food, quantity);
   return { ...draft, ingredients: [...draft.ingredients, { food, quantity, amount }] };

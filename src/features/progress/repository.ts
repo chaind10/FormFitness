@@ -70,7 +70,7 @@ export function createMeasurementsRepository(ctx: RepoContext) {
     },
 
     /** One record per day: saving again for the same day replaces that day's values. */
-    save(input: MeasurementInput): Promise<BodyMeasurement> {
+    async save(input: MeasurementInput): Promise<BodyMeasurement> {
       const valid = validate(MeasurementInputSchema, input);
       return upsert(valid.dayKey, () => valid);
     },

@@ -11,6 +11,7 @@ import { useProfile, useUpdateProfile } from '@/features/profile/hooks';
 import type { Profile } from '@/features/profile/types';
 import { useLatestWeight } from '@/features/progress/hooks';
 import { SPACING } from '@/theme/tokens';
+import { friendlyError } from '@/utils/errors';
 
 export default function TargetsStep() {
   const profile = useProfile();
@@ -42,7 +43,7 @@ function TargetsForm({ profile, weightKg }: { profile: Profile; weightKg: number
       // Completing onboarding switches the navigator to the app.
       await update.mutateAsync({ goalPace: input.goalPace, onboardingCompletedAt: new Date().toISOString() });
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not save your targets.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not save your targets.'), { tone: 'error' });
     }
   };
 
@@ -51,7 +52,7 @@ function TargetsForm({ profile, weightKg }: { profile: Profile; weightKg: number
       await update.mutateAsync({ onboardingCompletedAt: new Date().toISOString() });
       toast.show('You can set targets anytime in Profile → Targets.');
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Something went wrong.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Something went wrong.'), { tone: 'error' });
     }
   };
 

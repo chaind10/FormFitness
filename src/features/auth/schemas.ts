@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-export const PASSWORD_RULES = { min: 10, max: 72 } as const;
+import { hasUnsafeText } from '@/utils/text';
 
-const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/;
+export const PASSWORD_RULES = { min: 10, max: 72 } as const;
 
 export const EmailSchema = z
   .string()
@@ -23,7 +23,7 @@ export const DisplayNameSchema = z
   .trim()
   .min(1, 'Enter your name.')
   .max(50, 'Use 50 characters or fewer.')
-  .refine((v) => !CONTROL_CHARS.test(v), 'Remove unsupported characters.');
+  .refine((v) => !hasUnsafeText(v), 'Remove unsupported characters.');
 
 export const SignUpSchema = z
   .object({ displayName: DisplayNameSchema, email: EmailSchema, password: PasswordSchema })

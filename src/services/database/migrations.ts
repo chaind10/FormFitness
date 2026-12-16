@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@/services/database/types';
+import { DataUnavailableError } from '@/utils/errors';
 
 /**
  * On-device schema migrations, applied in order and tracked with PRAGMA user_version.
@@ -56,7 +57,7 @@ export async function migrateLocalDatabase(db: SqlDatabase): Promise<number> {
   const row = await db.get<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
   if (current > LOCAL_MIGRATIONS.length) {
-    throw new Error('This data was created by a newer version of FORM. Please update the app.');
+    throw new DataUnavailableError('This data was created by a newer version of FORM. Please update the app.');
   }
   for (let version = current; version < LOCAL_MIGRATIONS.length; version++) {
     await db.transaction(async (tx) => {

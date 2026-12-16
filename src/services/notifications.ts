@@ -65,7 +65,7 @@ export async function requestNotificationPermission(): Promise<PermissionResult>
 
 /** Schedules the "rest is over" alert. Returns the id to cancel it, or null if not allowed. */
 export async function scheduleRestEnd(endsAt: number, nextLabel: string | null): Promise<string | null> {
-  if (endsAt <= Date.now() + 1000) return null;
+  if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 1000) return null;
   try {
     const permission = await Notifications.getPermissionsAsync();
     if (!permission.granted) return null;
@@ -104,28 +104,52 @@ export interface ScheduledReminder {
   url: string;
 }
 
-/** Replaces FORM's scheduled reminders with the given set (rest alerts are left alone). */
+/** A reminder the system can schedule: a real time of day and weekday, and an in-app path. */
+export function isSchedulable(r: ScheduledReminder): boolean {
+  return (
+    /^[A-Za-z0-9_-]{1,64}$/.test(r.id) &&
+    Number.isInteger(r.hour) &&
+    r.hour >= 0 &&
+    r.hour <= 23 &&
+    Number.isInteger(r.minute) &&
+    r.minute >= 0 &&
+    r.minute <= 59 &&
+    (r.weekday === null || (Number.isInteger(r.weekday) && r.weekday >= 0 && r.weekday <= 6)) &&
+    r.url.startsWith('/') &&
+    !r.url.startsWith('//')
+  );
+}
+
+/**
+ * Replaces FORM's scheduled reminders with the given set (rest alerts are left alone). Reminders
+ * are best-effort: one that can't be scheduled is skipped and never stops the others.
+ */
 export async function syncReminders(reminders: readonly ScheduledReminder[]): Promise<void> {
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
       scheduled
         .filter((n) => n.content.data?.kind === 'reminder')
-        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => undefined)),
     );
     if (reminders.length === 0) return;
     const permission = await Notifications.getPermissionsAsync();
     if (!permission.granted) return;
     for (const r of reminders) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `reminder-${r.id}`,
-        content: { title: r.title, body: r.body, data: { kind: 'reminder', reminder: r.id, url: r.url } },
-        trigger:
-          r.weekday === null
-            ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL }
-            : // expo-notifications numbers weekdays 1 (Sunday) to 7.
-              { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: r.weekday + 1, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL },
-      });
+      if (!isSchedulable(r)) continue;
+      try {
+        await Notifications.scheduleNotificationAsync({
+          identifier: `reminder-${r.id}`,
+          content: { title: r.title.slice(0, 80), body: r.body.slice(0, 160), data: { kind: 'reminder', reminder: r.id, url: r.url } },
+          trigger:
+            r.weekday === null
+              ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL }
+              : // expo-notifications numbers weekdays 1 (Sunday) to 7.
+                { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: r.weekday + 1, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL },
+        });
+      } catch {
+        // Skip this one; the rest are still scheduled.
+      }
     }
   } catch {
     // Reminders are best-effort; the app works without them.

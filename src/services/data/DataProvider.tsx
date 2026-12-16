@@ -21,6 +21,7 @@ import { createSyncEngine, type SyncEngine, type SyncStatus } from '@/services/s
 import { createSupabaseRemote } from '@/services/sync/supabase-remote';
 import type { SyncTableName } from '@/services/sync/tables';
 import { getSupabase } from '@/services/supabase/client';
+import { DataUnavailableError } from '@/utils/errors';
 
 export interface Repositories {
   profile: ReturnType<typeof createProfileRepository>;
@@ -175,7 +176,7 @@ export function DataProvider({ userId, mode, children, loading, renderError }: D
         const existing = await repos.profile.get();
         if (!existing) {
           await runSync();
-          if (!(await repos.profile.get())) throw new Error("We couldn't load your profile. Check your connection and try again.");
+          if (!(await repos.profile.get())) throw new DataUnavailableError("We couldn't load your profile. Check your connection and try again.");
         } else {
           void runSync();
         }

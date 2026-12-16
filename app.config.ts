@@ -7,7 +7,29 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * (service role keys, USDA keys, AI provider keys) in EXPO_PUBLIC_* variables: those belong in
  * Supabase Edge Function secrets. See docs/SECURITY.md.
  */
-const APP_ENV = process.env.APP_ENV ?? 'development';
+/**
+ * One variable decides both the native identity (name, bundle id) and the runtime safety rules in
+ * src/services/config/env.ts (HTTPS only, no local mode, server required). They must never
+ * disagree, or a store build could run with development rules.
+ */
+const APP_ENVS = ['development', 'preview', 'production', 'test'] as const;
+type AppEnv = (typeof APP_ENVS)[number];
+
+function resolveAppEnv(): AppEnv {
+  const value = process.env.EXPO_PUBLIC_APP_ENV || 'development';
+  if (!(APP_ENVS as readonly string[]).includes(value)) {
+    throw new Error(`EXPO_PUBLIC_APP_ENV must be one of ${APP_ENVS.join(', ')} (got "${value}").`);
+  }
+  const legacy = process.env.APP_ENV;
+  if (legacy && legacy !== value) {
+    throw new Error(
+      `APP_ENV ("${legacy}") and EXPO_PUBLIC_APP_ENV ("${value}") disagree. Set EXPO_PUBLIC_APP_ENV only.`,
+    );
+  }
+  return value as AppEnv;
+}
+
+const APP_ENV = resolveAppEnv();
 const IS_PROD = APP_ENV === 'production';
 
 const BUNDLE_ID = process.env.FORM_BUNDLE_ID ?? 'app.form.fitness';

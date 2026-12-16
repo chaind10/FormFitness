@@ -55,7 +55,6 @@ import {
   removeExercise,
   removeSet,
   renameSession,
-  SessionError,
   setExerciseRest,
   setExerciseSkipped,
   substituteExercise,
@@ -73,6 +72,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
 import { createId } from '@/utils/ids';
 import { formatDuration } from '@/utils/units';
+import { friendlyError } from '@/utils/errors';
 
 const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
@@ -282,7 +282,7 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
       setSheet(null);
       router.replace({ pathname: '/workout/[id]', params: { id: saved.id, summary: '1' } });
     } catch (e) {
-      setFinishError(e instanceof SessionError || e instanceof Error ? e.message : 'Could not save the workout. It is still on this device.');
+      setFinishError(friendlyError(e, 'Could not save the workout. It is still on this device.'));
       setSaving(false);
     }
   };

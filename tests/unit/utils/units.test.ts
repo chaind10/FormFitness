@@ -5,6 +5,7 @@ import {
   formatDuration,
   formatDurationWords,
   formatHeight,
+  formatLength,
   formatNumber,
   formatPace,
   formatSpeed,
@@ -12,6 +13,9 @@ import {
   formatWeight,
   kgToLb,
   lbToKg,
+  lengthFromCm,
+  lengthToCm,
+  lengthUnitLabel,
   roundTo,
   roundToStep,
   weightFromKg,
@@ -115,5 +119,23 @@ describe('formatNumber', () => {
   it('groups thousands and handles non-finite values', () => {
     expect(formatNumber(1840, 0, 'en-US')).toBe('1,840');
     expect(formatNumber(Number.NaN)).toBe('—');
+  });
+});
+
+describe('body lengths', () => {
+  it('converts centimetres and inches both ways', () => {
+    expect(lengthFromCm(2.54, 'imperial')).toBeCloseTo(1, 12);
+    expect(lengthToCm(1, 'imperial')).toBeCloseTo(2.54, 12);
+    expect(lengthFromCm(84.5, 'metric')).toBe(84.5);
+    expect(lengthToCm(84.5, 'metric')).toBe(84.5);
+    expect(lengthToCm(lengthFromCm(84.567, 'imperial'), 'imperial')).toBeCloseTo(84.567, 9);
+  });
+
+  it('labels and formats lengths, with a dash for missing values', () => {
+    expect(lengthUnitLabel('metric')).toBe('cm');
+    expect(lengthUnitLabel('imperial')).toBe('in');
+    expect(formatLength(84.5, 'metric')).toBe('84.5 cm');
+    expect(formatLength(84.5, 'imperial')).toBe('33.3 in');
+    for (const missing of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) expect(formatLength(missing, 'metric')).toBe('—');
   });
 });

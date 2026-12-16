@@ -157,6 +157,11 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps): ActiveWorkout
   let chain: Promise<void> = Promise.resolve();
   /** Increments with every rest change so a late notification id from an old rest is cancelled. */
   let restVersion = 0;
+  /**
+   * True while a workout is being finished or discarded. Changes are refused then, and nothing is
+   * written, so a late write can never bring back a workout that was just saved as completed.
+   */
+  let closing = false;
 
   const write = () => {
     dirty = false;
@@ -174,6 +179,7 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps): ActiveWorkout
   };
 
   const persist = () => {
+    if (closing) return;
     dirty = true;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
@@ -245,7 +251,7 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps): ActiveWorkout
     },
 
     start(session) {
-      if (get().session) return { ok: false, message: 'Finish or discard your current workout first.' };
+      if (closing || get().session) return { ok: false, message: 'Finish or discard your current workout first.' };
       if (session.status !== 'active') return { ok: false, message: 'This workout has already ended.' };
       clearAll(session);
       persist();
@@ -255,6 +261,7 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps): ActiveWorkout
     apply(label, op) {
       const current = get().session;
       if (!current) return { ok: false, message: 'There is no workout in progress.' };
+      if (closing) return { ok: false, message: 'Your workout is being saved.' };
       try {
         const next = op(current, new Date(now()).toISOString());
         if (next === current) return { ok: true };
@@ -271,7 +278,7 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps): ActiveWorkout
     undoLast() {
       const { undo, session } = get();
       const last = undo[undo.length - 1];
-      if (!last || !session) return null;
+      if (!last || !session || closing) return null;
       const focusIndex = Math.min(get().focusIndex, Math.max(0, last.session.exercises.length - 1));
       set({ session: last.session, undo: undo.slice(0, -1), focusIndex });
       persist();
@@ -328,20 +335,36 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps): ActiveWorkout
     async finish(params) {
       const current = get().session;
       if (!current) throw new SessionError('There is no workout in progress.', 'not_active');
+      if (closing) throw new SessionError('Your workout is already being saved.', 'not_active');
       const finished = finishSession(current, { nowIso: new Date(now()).toISOString(), ...params });
-      stopPending();
-      await chain;
-      const saved = await deps.repo.saveCompletedSession(finished);
-      clearAll(null);
-      return saved;
+      closing = true;
+      try {
+        // Write any change still waiting first: if saving the finished workout fails, the
+        // workout in progress is up to date on the device and nothing is lost.
+        if (timer) clearTimeout(timer);
+        timer = null;
+        if (dirty) await write();
+        else await chain;
+        const saved = await deps.repo.saveCompletedSession(finished);
+        clearAll(null);
+        return saved;
+      } finally {
+        closing = false;
+      }
     },
 
     async discard() {
       // Discarded workouts are not kept anywhere.
-      stopPending();
-      await chain;
-      await deps.repo.saveActiveSession(null);
-      clearAll(null);
+      if (closing) return;
+      closing = true;
+      try {
+        stopPending();
+        await chain;
+        await deps.repo.saveActiveSession(null);
+        clearAll(null);
+      } finally {
+        closing = false;
+      }
     },
 
     async flush() {

@@ -56,9 +56,10 @@ export function mealSlotsChanged(drafts: readonly MealSlotDraft[], saved: readon
   return drafts.some((d, i) => d.key !== saved[i]!.key || d.name.trim() !== saved[i]!.name);
 }
 
-/** Moves one item, returning a new array. Out-of-range indexes leave the list unchanged. */
+/** Moves one item, returning a new array. Out-of-range or non-integer indexes leave the list unchanged. */
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return [...items];
+  const valid = (i: number) => Number.isInteger(i) && i >= 0 && i < items.length;
+  if (from === to || !valid(from) || !valid(to)) return [...items];
   const next = [...items];
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved!);

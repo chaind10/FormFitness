@@ -7,13 +7,14 @@ import { useDialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/display';
 import { useTheme } from '@/theme/ThemeProvider';
 import { SPACING } from '@/theme/tokens';
+import { friendlyError } from '@/utils/errors';
 
 /** Shown when the on-device database cannot be opened or the profile cannot be loaded. */
 export function DataErrorScreen({ error, onRetry, onReset, canReset }: { error: Error; onRetry: () => void; onReset: () => Promise<void>; canReset: boolean }) {
   const { colors } = useTheme();
   const dialog = useDialog();
   const [resetting, setResetting] = useState(false);
-  const friendly = error.message.startsWith("We couldn't") ? error.message : "We couldn't open your data on this device.";
+  const friendly = friendlyError(error, "We couldn't open your data on this device.");
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <EmptyState icon={DatabaseZap} tone="danger" title="Something needs attention" message={friendly} />

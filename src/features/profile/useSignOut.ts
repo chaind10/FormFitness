@@ -65,7 +65,7 @@ export function useSignOut() {
               title: 'Some changes haven’t synced',
               message:
                 unsynced > 0
-                  ? `${unsynced} ${unsynced === 1 ? 'change' : 'changes'} on this device haven’t reached your account yet. If you sign out now, ${unsynced === 1 ? 'it' : 'they'} will be lost. Connect to the internet and try again to keep ${unsynced === 1 ? 'it' : 'them'}.`
+                  ? `${unsynced} ${unsynced === 1 ? 'change on this device hasn’t' : 'changes on this device haven’t'} reached your account yet. If you sign out now, ${unsynced === 1 ? 'it' : 'they'} will be lost. Connect to the internet and try again to keep ${unsynced === 1 ? 'it' : 'them'}.`
                   : 'We couldn’t check whether everything has synced. If you sign out now, recent changes may be lost.',
               confirmLabel: 'Sign out anyway',
               destructive: true,

@@ -28,6 +28,7 @@ import {
 } from '@/features/auth/schemas';
 import { setDevicePref } from '@/services/storage/device-prefs';
 import { requireSupabase } from '@/services/supabase/client';
+import { stripUnsafeText } from '@/utils/text';
 
 export type SocialProvider = 'google' | 'apple';
 export type RedirectPath = 'auth/callback' | 'auth/reset-password';
@@ -90,7 +91,11 @@ export async function signUpWithEmail(input: SignUpInput): Promise<{ needsVerifi
     // identities) so nobody can probe which emails have accounts. We show the same message.
     return { needsVerification: !data.session };
   } catch (error) {
-    throw toAuthFlowError(error);
+    const flow = toAuthFlowError(error);
+    // If a project ever turns email confirmation off, Supabase reports an existing address
+    // directly. Answer exactly as for a new sign-up, so the form still can't reveal accounts.
+    if (flow.kind === 'conflict') return { needsVerification: true };
+    throw flow;
   }
 }
 
@@ -176,6 +181,8 @@ async function runBrowserFlow(url: string): Promise<void> {
   const redirectTo = redirectUrl('auth/callback');
   const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
   if (result.type !== 'success') throw authError('cancelled');
+  // Only a return to our own callback can complete the sign-in.
+  if (!result.url.startsWith(redirectTo)) throw authError('unknown');
   await completeRedirect(redirectParams(result.url));
 }
 
@@ -215,8 +222,9 @@ async function signInWithAppleNative(): Promise<void> {
   if (!credential.identityToken) throw authError('unknown');
   const { error } = await requireSupabase().auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken, nonce: rawNonce });
   if (error) throw toAuthFlowError(error);
-  const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ').trim();
-  if (name) setDevicePref(PENDING_NAME_PREF, name.slice(0, 50));
+  // Apple shares the name only on the first sign-in; keep it (as plain text) for the profile.
+  const name = stripUnsafeText([credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ')).slice(0, 50).trim();
+  if (name) setDevicePref(PENDING_NAME_PREF, name);
 }
 
 export async function isNativeAppleSignInAvailable(): Promise<boolean> {

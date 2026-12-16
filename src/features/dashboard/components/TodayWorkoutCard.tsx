@@ -87,9 +87,10 @@ export function TodayWorkoutCard({ routine, completedToday }: TodayWorkoutCardPr
         title="No workout planned"
         subtitle="Rest, or train if you feel like it."
       />
-      <View style={styles.actions}>
-        <Button label="Quick start" icon={Plus} variant="secondary" onPress={() => void startEmpty()} style={styles.flex} testID="quick-start" />
-        <Button label="Routines" variant="outline" onPress={() => router.navigate('/train')} style={styles.flex} />
+      {/* Stacked, so neither label wraps on narrow phones or with larger text. */}
+      <View style={styles.stack}>
+        <Button label="Start a workout" icon={Plus} variant="secondary" fullWidth onPress={() => void startEmpty()} testID="quick-start" />
+        <Button label="Browse routines" variant="ghost" size="compact" onPress={() => router.navigate('/train')} style={styles.center} />
       </View>
     </Card>
   );
@@ -117,4 +118,6 @@ const styles = StyleSheet.create({
   icon: { width: 44, height: 44, borderRadius: RADII.md, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   actions: { flexDirection: 'row', gap: SPACING.sm },
+  stack: { gap: SPACING.xs },
+  center: { alignSelf: 'center' },
 });

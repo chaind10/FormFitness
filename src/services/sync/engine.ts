@@ -25,11 +25,21 @@ export class SyncError extends Error {
   }
 }
 
+/**
+ * Where a pull resumes. With an id, it is the last row already read: the next rows come strictly
+ * after (server_updated_at, id), so rows that share a timestamp are never skipped at a page edge.
+ * Without one, every row changed after `at` is read.
+ */
+export interface PullCursor {
+  at: string;
+  id: string | null;
+}
+
 export interface RemoteStore {
   /** Upserts rows and returns the rows as stored on the server. */
   upsert(table: SyncTableName, rows: Row[]): Promise<Row[]>;
-  /** Rows changed after `after` (exclusive), oldest first by server_updated_at then id. */
-  pull(table: SyncTableName, ownerColumn: 'user_id' | 'id', userId: string, after: string | null, limit: number): Promise<Row[]>;
+  /** Rows after the cursor (exclusive), oldest first by server_updated_at then id. */
+  pull(table: SyncTableName, ownerColumn: 'user_id' | 'id', userId: string, after: PullCursor | null, limit: number): Promise<Row[]>;
 }
 
 export type SyncStatus = 'idle' | 'synced' | 'offline' | 'auth_required' | 'error';
@@ -52,6 +62,7 @@ export const SYNC_CONFIG = {
 
 interface OutboxRow extends StoredRow {
   row_id: string;
+  queued_at: string;
   attempts: number;
   exists_locally: number;
 }
@@ -145,17 +156,33 @@ export function createSyncEngine({ db, remote, userId, onTablesChanged, config: 
   }
 
   async function pushTable(table: SyncTableName, report: SyncReport): Promise<void> {
+    // The queue is read in order from a cursor, so each change is tried at most once per run: a
+    // record the server rejects waits for the next run instead of using up its attempts at once.
+    // A record edited while it was being pushed is queued again with a later time, so it is
+    // normally still sent in this run.
+    let after: { queuedAt: string; rowId: string } | null = null;
     for (let i = 0; i < limits.maxBatchesPerRun; i++) {
-      const batch = await db.all<OutboxRow>(
-        `SELECT o.row_id, o.attempts, t.id, t.doc, t.updated_at, t.deleted_at,
+      const batch: OutboxRow[] = await db.all<OutboxRow>(
+        `SELECT o.row_id, o.queued_at, o.attempts, t.id, t.doc, t.updated_at, t.deleted_at,
                 CASE WHEN t.id IS NULL THEN 0 ELSE 1 END AS exists_locally
          FROM outbox o LEFT JOIN ${table} t ON t.id = o.row_id AND t.user_id = ?
          WHERE o.table_name = ? AND o.rejected = 0
+           AND (? IS NULL OR o.queued_at > ? OR (o.queued_at = ? AND o.row_id > ?))
          ORDER BY o.queued_at, o.row_id
          LIMIT ?`,
-        [userId, table, limits.pushBatchSize],
+        [
+          userId,
+          table,
+          after?.queuedAt ?? null,
+          after?.queuedAt ?? null,
+          after?.queuedAt ?? null,
+          after?.rowId ?? null,
+          limits.pushBatchSize,
+        ],
       );
-      if (batch.length === 0) return;
+      const last = batch[batch.length - 1];
+      if (!last) return;
+      after = { queuedAt: last.queued_at, rowId: last.row_id };
 
       const orphans = batch.filter((b) => b.exists_locally === 0 || parseDoc(b) === null);
       for (const orphan of orphans) {
@@ -164,17 +191,18 @@ export function createSyncEngine({ db, remote, userId, onTablesChanged, config: 
       const valid = batch.filter((b) => !orphans.includes(b));
       if (valid.length === 0) continue;
 
-      try {
-        const result = await pushBatch(table, valid);
+      const record = (result: { pushed: number; changed: boolean }) => {
         report.pushed += result.pushed;
         if (result.changed && !report.changedTables.includes(table)) report.changedTables.push(table);
+      };
+      try {
+        record(await pushBatch(table, valid));
       } catch (error) {
         if (!(error instanceof SyncError) || error.kind !== 'rejected') throw error;
         // Find the offending record(s) by pushing one at a time.
         for (const item of valid) {
           try {
-            const result = await pushBatch(table, [item]);
-            report.pushed += result.pushed;
+            record(await pushBatch(table, [item]));
           } catch (inner) {
             if (!(inner instanceof SyncError) || inner.kind !== 'rejected') throw inner;
             await markFailure(table, item.row_id, item.attempts, inner.message);
@@ -188,10 +216,12 @@ export function createSyncEngine({ db, remote, userId, onTablesChanged, config: 
   async function pullTable(table: SyncTableName, report: SyncReport): Promise<void> {
     const def = SYNC_TABLES[table];
     const saved = await db.get<{ cursor: string }>('SELECT cursor FROM sync_cursors WHERE table_name = ?', [table]);
-    let after: string | null = null;
+    // Each run starts a little before the saved cursor, so a row that committed late with an
+    // older server timestamp is still received; applying a row twice is harmless.
+    let after: PullCursor | null = null;
     if (saved) {
       const ms = Date.parse(saved.cursor);
-      after = Number.isFinite(ms) ? new Date(ms - limits.pullOverlapMs).toISOString() : null;
+      after = Number.isFinite(ms) ? { at: new Date(ms - limits.pullOverlapMs).toISOString(), id: null } : null;
     }
     let newest: string | null = saved?.cursor ?? null;
 
@@ -203,12 +233,14 @@ export function createSyncEngine({ db, remote, userId, onTablesChanged, config: 
           if (!report.changedTables.includes(table)) report.changedTables.push(table);
         }
       }
+      // Rows come oldest first, so the last one is the newest.
       const last = rows[rows.length - 1];
-      if (last && typeof last.server_updated_at === 'string') {
-        after = last.server_updated_at;
-        if (!newest || Date.parse(after) >= Date.parse(newest)) newest = after;
-      }
+      const lastAt = last && typeof last.server_updated_at === 'string' && Number.isFinite(Date.parse(last.server_updated_at)) ? last.server_updated_at : null;
+      if (lastAt && (!newest || Date.parse(lastAt) >= Date.parse(newest))) newest = lastAt;
       if (rows.length < limits.pullPageSize) break;
+      // A page whose last row has no usable position can't be paged past; the next run retries.
+      if (!lastAt || last?.id === undefined || last.id === null) break;
+      after = { at: lastAt, id: String(last.id) };
     }
     if (newest && newest !== saved?.cursor) {
       await db.run(

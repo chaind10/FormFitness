@@ -1,8 +1,24 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Row } from '@/services/sync/coerce';
-import { type RemoteStore, SyncError, type SyncErrorKind } from '@/services/sync/engine';
+import { type PullCursor, type RemoteStore, SyncError, type SyncErrorKind } from '@/services/sync/engine';
 import type { SyncTableName } from '@/services/sync/tables';
+
+/** A Postgres timestamptz as PostgREST returns it (or as toISOString writes it). */
+const CURSOR_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+/** Row ids are UUIDs, or slugs for custom exercises: never quotes, commas or parentheses. */
+const CURSOR_ID = /^[A-Za-z0-9_:-]{1,100}$/;
+
+/**
+ * The PostgREST filter for rows strictly after the cursor. Both values are checked against strict
+ * patterns before they are placed in the filter, so a malformed row can't change its meaning.
+ */
+export function cursorFilter(after: PullCursor): { gt: string } | { or: string } {
+  if (!CURSOR_TIMESTAMP.test(after.at)) throw new SyncError('server', `Unusable sync cursor time: ${after.at.slice(0, 40)}`);
+  if (after.id === null) return { gt: after.at };
+  if (!CURSOR_ID.test(after.id)) throw new SyncError('server', 'Unusable sync cursor id');
+  return { or: `server_updated_at.gt."${after.at}",and(server_updated_at.eq."${after.at}",id.gt."${after.id}")` };
+}
 
 interface PostgrestLikeError {
   message?: string;
@@ -37,7 +53,10 @@ export function createSupabaseRemote(client: SupabaseClient): RemoteStore {
         .order('server_updated_at', { ascending: true })
         .order('id', { ascending: true })
         .limit(limit);
-      if (after) query = query.gt('server_updated_at', after);
+      if (after) {
+        const filter = cursorFilter(after);
+        query = 'gt' in filter ? query.gt('server_updated_at', filter.gt) : query.or(filter.or);
+      }
       const { data, error, status } = await query;
       if (error) throw new SyncError(classifyError(status, error), `${table}: ${error.code ?? ''} ${error.message ?? ''}`.trim());
       return (data ?? []) as Row[];

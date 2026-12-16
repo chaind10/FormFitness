@@ -23,8 +23,9 @@ function safeKey(key: string): string {
 
 async function chunkCount(key: string): Promise<number> {
   const raw = await SecureStore.getItemAsync(`${key}.n`, OPTIONS);
-  const n = raw === null ? 0 : Number.parseInt(raw, 10);
-  return Number.isInteger(n) && n >= 0 && n <= MAX_CHUNKS ? n : 0;
+  // Strictly digits: anything else (a partial write, tampering) reads as no session.
+  const n = raw !== null && /^\d{1,3}$/.test(raw) ? Number(raw) : 0;
+  return n <= MAX_CHUNKS ? n : 0;
 }
 
 export const chunkedSecureStorage = {

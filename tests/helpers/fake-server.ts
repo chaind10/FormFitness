@@ -74,8 +74,13 @@ export class FakeServer {
         this.maybeFail();
         return [...this.table(table).values()]
           .filter((r) => r[ownerColumn] === uid)
-          .filter((r) => after === null || micros(String(r.server_updated_at)) > micros(after))
-          .sort((a, b) => micros(String(a.server_updated_at)) - micros(String(b.server_updated_at)) || String(a.id).localeCompare(String(b.id)))
+          .filter((r) => {
+            if (after === null) return true;
+            const at = micros(String(r.server_updated_at));
+            const cursor = micros(after.at);
+            return at > cursor || (after.id !== null && at === cursor && String(r.id) > after.id);
+          })
+          .sort((a, b) => micros(String(a.server_updated_at)) - micros(String(b.server_updated_at)) || compareIds(String(a.id), String(b.id)))
           .slice(0, limit);
       },
     };
@@ -87,4 +92,9 @@ export function micros(ts: string): number {
   const fraction = /\.(\d+)/.exec(ts)?.[1] ?? '';
   const extra = Number((fraction + '000000').slice(3, 6));
   return Date.parse(ts) * 1000 + extra;
+}
+
+/** Plain code-point order, the same order used by the cursor's `id >` comparison. */
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
