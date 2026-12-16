@@ -160,7 +160,10 @@ export function normalizeOffProduct(input: unknown): FoodItem | null {
     servings.push({ id: 'package', label: `Whole package (${Math.round(packageAmount)} ${baseUnit})`, amount: packageAmount });
   }
 
-  const brands = asString(product.brands, 200);
+  // cgi/search.pl and /api/v2 return a comma-separated string; search-a-licious returns an array.
+  const brands = Array.isArray(product.brands)
+    ? product.brands.find((b): b is string => typeof b === 'string' && b.trim().length > 0)?.slice(0, 200)
+    : asString(product.brands, 200);
   const item: FoodItem = {
     id: `off:${barcode.canonical}`,
     source: 'off',

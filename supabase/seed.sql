@@ -1,0 +1,2 @@
+-- No seed data: the exercise catalog ships in migrations, and user data is created by the app.
+-- Local test users are created on demand by scripts/test-db.mjs.
