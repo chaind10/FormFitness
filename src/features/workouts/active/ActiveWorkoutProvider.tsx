@@ -17,7 +17,12 @@ export function ActiveWorkoutProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() =>
     createActiveWorkoutStore({
       repo: repos.workouts,
-      scheduleRestEnd,
+      // Respects the "Rest timer alerts" setting at the moment the rest starts.
+      scheduleRestEnd: async (endsAt, nextLabel) => {
+        const profile = await repos.profile.get().catch(() => null);
+        if (profile && !profile.notifications.restTimer) return null;
+        return scheduleRestEnd(endsAt, nextLabel);
+      },
       cancelScheduled,
       onPersistError: () => toast.show("We couldn't save your latest change. Keep the app open and try again.", { tone: 'error' }),
     }),

@@ -8,9 +8,9 @@ import { Card } from '@/components/ui/Card';
 import { toneStyle, type Tone } from '@/components/ui/display';
 import { Text } from '@/components/ui/Text';
 import type { Insight, InsightCategory } from '@/features/ai-coach/logic/insights';
-import { safeInternalHref } from '@/features/dashboard/components/InsightCard';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
+import { safeInternalHref } from '@/utils/href';
 
 export const INSIGHT_CATEGORIES: Record<InsightCategory, { label: string; icon: LucideIcon; tone: Tone }> = {
   getting_started: { label: 'Getting started', icon: Compass, tone: 'accent' },

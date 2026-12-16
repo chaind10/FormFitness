@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { Sparkles } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,11 +9,7 @@ import { Text } from '@/components/ui/Text';
 import type { Insight } from '@/features/ai-coach/logic/insights';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
-
-/** Only app-internal paths are followed, so an insight can never open an external link. */
-export function safeInternalHref(href: string): Href | null {
-  return /^\/[a-z0-9\-/?=&_.]*$/i.test(href) && !href.startsWith('//') ? (href as Href) : null;
-}
+import { safeInternalHref } from '@/utils/href';
 
 export function InsightCard({ insight, compact = false }: { insight: Insight; compact?: boolean }) {
   const { colors } = useTheme();

@@ -164,6 +164,12 @@ export function weekdayShort(weekday: Weekday, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(date);
 }
 
+/** Full weekday name, e.g. "Sunday" (2023-01-01 was a Sunday). */
+export function weekdayLong(weekday: Weekday, locale?: string): string {
+  const date = new Date(2023, 0, 1 + weekday);
+  return new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(date);
+}
+
 /** "Today", "Yesterday", "Tomorrow" or a short date. */
 export function relativeDayLabel(key: DayKey, today: DayKey, locale?: string): string {
   const diff = diffInDays(today, key);

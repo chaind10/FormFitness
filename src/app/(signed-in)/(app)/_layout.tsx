@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { useReminderSync } from '@/features/app-shell/useReminderSync';
 import { ActiveWorkoutProvider } from '@/features/workouts/active/ActiveWorkoutProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -18,6 +19,7 @@ export default function AppLayout() {
 
 function AppStack() {
   const { colors, reduceMotion } = useTheme();
+  useReminderSync();
   return (
     <Stack
       screenOptions={{

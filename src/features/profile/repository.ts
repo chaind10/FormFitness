@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { ProfileUpdateSchema, type ProfileUpdate, type ProfileUpdateInput } from '@/features/profile/schemas';
-import { createDefaultProfile, DASHBOARD_WIDGETS, type Profile } from '@/features/profile/types';
+import { createDefaultProfile, DASHBOARD_WIDGETS, REMINDER_TIME_RE, type Profile } from '@/features/profile/types';
 import { NotFoundError, type RepoContext, validate } from '@/services/data/context';
 import { nextUpdatedAt, readRecord, writeRecord } from '@/services/sync/local-store';
 import { profilesTable } from '@/services/sync/tables';
@@ -15,6 +15,8 @@ const ExtraSchema = z
       hydrationReminders: z.boolean(),
       mealReminders: z.boolean(),
       weeklySummary: z.boolean(),
+      workoutReminderTime: z.string().regex(REMINDER_TIME_RE),
+      mealReminderTime: z.string().regex(REMINDER_TIME_RE),
     }),
     privacy: z.object({ hideWeight: z.boolean(), hideCalories: z.boolean() }),
     onboardingCompletedAt: z.iso.datetime().nullable(),

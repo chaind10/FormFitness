@@ -20,12 +20,16 @@ export async function scheduleRestEnd(_endsAt: number, _nextLabel: string | null
 
 export async function cancelScheduled(_id: string | null | undefined): Promise<void> {}
 
-export interface DailyReminder {
+export interface ScheduledReminder {
   id: string;
   title: string;
   body: string;
   hour: number;
   minute: number;
+  weekday: number | null;
+  url: string;
 }
 
-export async function syncDailyReminders(_reminders: readonly DailyReminder[]): Promise<void> {}
+export async function syncReminders(_reminders: readonly ScheduledReminder[]): Promise<void> {}
+
+export function useNotificationTaps(_open: (url: unknown) => void): void {}

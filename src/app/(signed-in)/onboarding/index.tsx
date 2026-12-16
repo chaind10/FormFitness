@@ -1,25 +1,17 @@
 import { router } from 'expo-router';
-import { CircleHelp, Dumbbell, Flame, HeartPulse, Scale, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
-import type { Tone } from '@/components/ui/display';
 import { useToast } from '@/components/ui/Toast';
 import { OnboardingFrame } from '@/features/onboarding/components/OnboardingFrame';
 import { OptionCard } from '@/features/onboarding/components/OptionCard';
+import { GOAL_ICONS } from '@/features/profile/goal-icons';
 import { useProfile, useUpdateProfile } from '@/features/profile/hooks';
 import { GOAL_LABELS } from '@/features/profile/labels';
 import { PRIMARY_GOALS, type PrimaryGoal } from '@/features/profile/types';
 import { SPACING } from '@/theme/tokens';
-
-const GOAL_ICONS: Record<PrimaryGoal, { icon: LucideIcon; tone: Tone }> = {
-  build_muscle: { icon: Dumbbell, tone: 'progress' },
-  lose_fat: { icon: Flame, tone: 'motivation' },
-  maintain: { icon: Scale, tone: 'hydration' },
-  improve_fitness: { icon: HeartPulse, tone: 'accent' },
-  unsure: { icon: CircleHelp, tone: 'neutral' },
-};
+import { friendlyError } from '@/utils/errors';
 
 export default function GoalStep() {
   const profile = useProfile();
@@ -33,7 +25,7 @@ export default function GoalStep() {
       await update.mutateAsync({ primaryGoal: goal });
       router.push('/onboarding/personalize');
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not save your goal.', { tone: 'error' });
+      toast.show(friendlyError(e, 'Could not save your goal.'), { tone: 'error' });
     }
   };
 

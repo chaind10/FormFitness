@@ -84,7 +84,14 @@ export interface NotificationPreferences {
   hydrationReminders: boolean;
   mealReminders: boolean;
   weeklySummary: boolean;
+  /** Local time of day, "HH:MM" (24-hour). */
+  workoutReminderTime: string;
+  /** Local time of day, "HH:MM" (24-hour). */
+  mealReminderTime: string;
 }
+
+/** "HH:MM", 24-hour clock. */
+export const REMINDER_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export interface PrivacyPreferences {
   /** Hides body weight numbers across the app (trend charts show shape only when false). */
@@ -131,6 +138,8 @@ export const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
   hydrationReminders: false,
   mealReminders: false,
   weeklySummary: true,
+  workoutReminderTime: '17:30',
+  mealReminderTime: '20:00',
 };
 
 export const DEFAULT_PRIVACY: PrivacyPreferences = { hideWeight: false, hideCalories: false };

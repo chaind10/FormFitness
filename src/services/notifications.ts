@@ -4,6 +4,7 @@
  */
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 const REST_CHANNEL = 'rest-timer';
@@ -72,7 +73,7 @@ export async function scheduleRestEnd(endsAt: number, nextLabel: string | null):
       content: {
         title: 'Rest is over',
         body: nextLabel ? `Up next: ${nextLabel.slice(0, 80)}` : 'Time for your next set.',
-        data: { kind: 'rest-timer' },
+        data: { kind: 'rest-timer', url: '/workout/active' },
         sound: 'default',
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: endsAt, channelId: REST_CHANNEL },
@@ -91,16 +92,20 @@ export async function cancelScheduled(id: string | null | undefined): Promise<vo
   }
 }
 
-export interface DailyReminder {
+export interface ScheduledReminder {
   id: string;
   title: string;
   body: string;
   hour: number;
   minute: number;
+  /** Weekly on this day (0 = Sunday); null repeats every day. */
+  weekday: number | null;
+  /** App path opened when the reminder is tapped. */
+  url: string;
 }
 
 /** Replaces FORM's scheduled reminders with the given set (rest alerts are left alone). */
-export async function syncDailyReminders(reminders: readonly DailyReminder[]): Promise<void> {
+export async function syncReminders(reminders: readonly ScheduledReminder[]): Promise<void> {
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
@@ -114,11 +119,33 @@ export async function syncDailyReminders(reminders: readonly DailyReminder[]): P
     for (const r of reminders) {
       await Notifications.scheduleNotificationAsync({
         identifier: `reminder-${r.id}`,
-        content: { title: r.title, body: r.body, data: { kind: 'reminder', reminder: r.id } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL },
+        content: { title: r.title, body: r.body, data: { kind: 'reminder', reminder: r.id, url: r.url } },
+        trigger:
+          r.weekday === null
+            ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL }
+            : // expo-notifications numbers weekdays 1 (Sunday) to 7.
+              { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: r.weekday + 1, hour: r.hour, minute: r.minute, channelId: REMINDER_CHANNEL },
       });
     }
   } catch {
     // Reminders are best-effort; the app works without them.
   }
+}
+
+/**
+ * Calls `open` with the app path of a notification the person tapped (also when the tap launched
+ * the app). The caller must validate the path before navigating.
+ */
+export function useNotificationTaps(open: (url: unknown) => void): void {
+  const last = Notifications.useLastNotificationResponse();
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
+  useEffect(() => {
+    if (!last || last.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    openRef.current(last.notification.request.content.data?.url);
+    // Handle each tap once, even if this screen mounts again.
+    Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+  }, [last]);
 }

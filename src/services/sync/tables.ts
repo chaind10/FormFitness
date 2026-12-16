@@ -54,6 +54,7 @@ import {
   obj,
   oneOf,
   oneOfOrNull,
+  reminderTime,
   round,
   type Row,
   str,
@@ -250,6 +251,8 @@ export const profilesTable: SyncTable<Profile> = {
           hydrationReminders: bool(notifications.hydrationReminders, DEFAULT_NOTIFICATIONS.hydrationReminders),
           mealReminders: bool(notifications.mealReminders, DEFAULT_NOTIFICATIONS.mealReminders),
           weeklySummary: bool(notifications.weeklySummary, DEFAULT_NOTIFICATIONS.weeklySummary),
+          workoutReminderTime: reminderTime(notifications.workoutReminderTime, DEFAULT_NOTIFICATIONS.workoutReminderTime),
+          mealReminderTime: reminderTime(notifications.mealReminderTime, DEFAULT_NOTIFICATIONS.mealReminderTime),
         },
         privacy: {
           hideWeight: bool(privacy.hideWeight, DEFAULT_PRIVACY.hideWeight),

@@ -41,6 +41,13 @@ export interface DataContextValue {
   changed(tables: readonly SyncTableName[]): void;
   /** Runs a sync now (no-op in local mode). */
   syncNow(): Promise<void>;
+  /** Syncs one last time and returns how many local changes have still not reached the server. */
+  finalSync(): Promise<number>;
+  /**
+   * Deletes this account's copy on the device once the data layer closes (after signing out or
+   * deleting the account). Returns a function that cancels the request.
+   */
+  wipeOnClose(): () => void;
   engine: SyncEngine | null;
 }
 
@@ -112,6 +119,7 @@ export function DataProvider({ userId, mode, children, loading, renderError }: D
     let engine: SyncEngine | null = null;
     let interval: ReturnType<typeof setInterval> | null = null;
     let appStateSub: { remove(): void } | null = null;
+    let wipe = false;
     const patchSync = useSyncStore.getState().patch;
 
     const invalidate = (tables: readonly SyncTableName[]) => {
@@ -188,6 +196,19 @@ export function DataProvider({ userId, mode, children, loading, renderError }: D
           uploadTimer.current = setTimeout(() => void runSync(), UPLOAD_DEBOUNCE_MS);
         },
         syncNow: runSync,
+        async finalSync() {
+          if (!engine) return 0;
+          if (uploadTimer.current) clearTimeout(uploadTimer.current);
+          await runSync();
+          const [pending, rejected] = await Promise.all([engine.pendingCount(), engine.rejectedChanges()]);
+          return pending + rejected.length;
+        },
+        wipeOnClose() {
+          wipe = true;
+          return () => {
+            wipe = false;
+          };
+        },
       };
 
       if (engine) {
@@ -212,7 +233,13 @@ export function DataProvider({ userId, mode, children, loading, renderError }: D
       if (uploadTimer.current) clearTimeout(uploadTimer.current);
       queryClient.clear();
       useSyncStore.getState().patch({ status: 'idle', pending: 0, rejected: 0, lastSyncedAt: null });
-      void db?.close();
+      const closing = db?.close() ?? Promise.resolve();
+      if (wipe) {
+        // Signed out on purpose: don't leave this account's data on the device.
+        void closing.catch(() => undefined).then(() => deleteLocalDatabase(databaseNameFor(userId, mode)).catch(() => undefined));
+      } else {
+        void closing;
+      }
     };
   }, [userId, mode, attempt, queryClient]);
 

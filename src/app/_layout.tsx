@@ -11,10 +11,12 @@ import { DialogProvider } from '@/components/ui/Dialog';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { ConfigurationErrorScreen } from '@/features/app-shell/ConfigurationErrorScreen';
+import { configureNotifications } from '@/services/notifications';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { FONTS } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureNotifications();
 
 export { ErrorBoundary } from '@/features/app-shell/RouteErrorBoundary';
 
