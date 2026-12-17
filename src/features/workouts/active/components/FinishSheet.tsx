@@ -109,5 +109,5 @@ const styles = StyleSheet.create({
   footer: { gap: SPACING.xs },
   group: { gap: SPACING.xs },
   tiles: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
-  tile: { flexGrow: 1, flexBasis: '30%' },
+  tile: { flexGrow: 1, flexBasis: '30%', minWidth: 140 },
 });

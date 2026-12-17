@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState, ListRow, LoadingState, StatTile } from '@/components/ui/display';
 import { IconButton } from '@/components/ui/IconButton';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
@@ -42,13 +43,13 @@ export default function MeasurementsScreen() {
 
   const header = (
     <View style={styles.summary}>
-      <View style={styles.tiles}>
+      <Card style={styles.tiles}>
         <StatTile
           label="Weight"
           value={latestWeight?.weightKg == null ? '—' : hideWeight ? 'Hidden' : formatWeight(latestWeight.weightKg, unitSystem)}
           caption={latestWeight ? formatDayInHistory(latestWeight.dayKey, today) : 'Not logged'}
           tone="accent"
-          style={styles.tile}
+          plain
           testID="latest-weight"
         />
         <StatTile
@@ -56,7 +57,7 @@ export default function MeasurementsScreen() {
           value={latestFat?.bodyFatPct == null ? '—' : `${formatNumber(latestFat.bodyFatPct, 1)}%`}
           caption={latestFat ? formatDayInHistory(latestFat.dayKey, today) : 'Not logged'}
           tone="progress"
-          style={styles.tile}
+          plain
           testID="latest-bodyfat"
         />
         <StatTile
@@ -64,10 +65,10 @@ export default function MeasurementsScreen() {
           value={latestWaist?.waistCm == null ? '—' : formatLength(latestWaist.waistCm, unitSystem)}
           caption={latestWaist ? formatDayInHistory(latestWaist.dayKey, today) : 'Not logged'}
           tone="hydration"
-          style={styles.tile}
+          plain
           testID="latest-waist"
         />
-      </View>
+      </Card>
       {hideWeight ? (
         <View style={styles.hiddenNote} accessible>
           <EyeOff size={16} color={colors.textSecondary} />
@@ -140,7 +141,6 @@ export default function MeasurementsScreen() {
 const styles = StyleSheet.create({
   summary: { gap: SPACING.md, paddingBottom: SPACING.xs },
   tiles: { flexDirection: 'row', gap: SPACING.sm },
-  tile: { flex: 1 },
   hiddenNote: { flexDirection: 'row', gap: SPACING.xs, alignItems: 'center' },
   historyTitle: { marginTop: SPACING.xs },
   flex: { flex: 1 },

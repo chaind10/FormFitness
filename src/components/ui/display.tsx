@@ -214,12 +214,22 @@ export interface StatTileProps {
   icon?: LucideIcon;
   tone?: Tone;
   caption?: string;
+  /**
+   * Drops the tile's own background, border and padding. Use it for stats that already sit inside
+   * a Card, so a row of three still fits a narrow phone and the card doesn't hold boxes in boxes.
+   */
+  plain?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export function StatTile({ label, value, unit, icon: Icon, tone = 'neutral', caption, onPress, style, testID }: StatTileProps) {
+/**
+ * A labelled number. Tiles shrink with their row (there is no minimum width): a container that
+ * wraps tiles into a grid sets its own `minWidth` or `flexBasis`. A value that is too wide shrinks
+ * to fit on native and ends in an ellipsis on web, and the unit moves under the value.
+ */
+export function StatTile({ label, value, unit, icon: Icon, tone = 'neutral', caption, plain = false, onPress, style, testID }: StatTileProps) {
   const { colors, scheme } = useTheme();
   const t = toneStyle(tone, colors);
   const body = (
@@ -231,11 +241,11 @@ export function StatTile({ label, value, unit, icon: Icon, tone = 'neutral', cap
         </Text>
       </View>
       <View style={styles.statValueRow}>
-        <Text variant="metric" tabular numberOfLines={1} adjustsFontSizeToFit>
+        <Text variant="metric" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.statValue}>
           {value}
         </Text>
         {unit ? (
-          <Text variant="supporting" color="textSecondary">
+          <Text variant="supporting" color="textSecondary" numberOfLines={1}>
             {unit}
           </Text>
         ) : null}
@@ -249,7 +259,9 @@ export function StatTile({ label, value, unit, icon: Icon, tone = 'neutral', cap
   );
   const tileStyle = [
     styles.stat,
-    { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: scheme === 'light' ? StyleSheet.hairlineWidth * 2 : 0 },
+    plain
+      ? styles.statPlain
+      : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: scheme === 'light' ? StyleSheet.hairlineWidth * 2 : 0 },
     style,
   ];
   const a11y = [label, `${value}${unit ? ` ${unit}` : ''}`, caption].filter(Boolean).join(', ');
@@ -379,9 +391,11 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   sectionTitle: { flex: 1 },
   sectionAction: { minWidth: 0, paddingHorizontal: SPACING.xs, marginRight: -SPACING.xs },
-  stat: { flex: 1, borderRadius: RADII.card, padding: SPACING.card, gap: SPACING.xs, minWidth: 140 },
+  stat: { flex: 1, minWidth: 0, borderRadius: RADII.card, padding: SPACING.card, gap: SPACING.xs },
+  statPlain: { padding: 0, borderRadius: 0 },
   statHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs + 2 },
-  statValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.xxs },
+  statValueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: SPACING.xxs },
+  statValue: { flexShrink: 1 },
   empty: { alignItems: 'center', paddingVertical: SPACING.xxl, paddingHorizontal: SPACING.xl, gap: SPACING.xs },
   emptyCompact: { paddingVertical: SPACING.lg },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xs },

@@ -312,6 +312,6 @@ const styles = StyleSheet.create({
   stepNumber: { minWidth: 18 },
   flex: { flex: 1 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  tile: { flexBasis: '47%', flexGrow: 1 },
+  tile: { flexBasis: '47%', flexGrow: 1, minWidth: 140 },
   actions: { gap: SPACING.xs },
 });

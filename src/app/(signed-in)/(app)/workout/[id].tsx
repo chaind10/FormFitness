@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  tile: { flexBasis: '30%', flexGrow: 1 },
+  tile: { flexBasis: '30%', flexGrow: 1, minWidth: 140 },
   recordRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.md },
   trophy: { width: 36, height: 36, borderRadius: RADII.md, alignItems: 'center', justifyContent: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },

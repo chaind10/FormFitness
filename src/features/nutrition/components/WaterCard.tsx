@@ -106,23 +106,34 @@ export function WaterCard({ day, logs, targetMl, unitSystem, testID }: WaterCard
             onPress={() => void quick.log(ml)}
             disabled={quick.pending}
             accessibilityLabel={`Add ${formatVolume(ml, unitSystem)} of water`}
-            style={styles.flex}
+            style={styles.quick}
             testID={`water-add-${ml}`}
           />
         ))}
-        <IconButton icon={Plus} variant="tonal" accessibilityLabel="Add another amount of water" onPress={() => setCustomOpen(true)} testID="water-custom" />
       </View>
-      {logs.length > 0 ? (
+      <View style={styles.footer}>
+        {logs.length > 0 ? (
+          <Button
+            label={`${logs.length} ${logs.length === 1 ? 'drink' : 'drinks'} logged`}
+            icon={History}
+            variant="ghost"
+            size="compact"
+            onPress={() => setHistoryOpen(true)}
+            style={styles.link}
+            testID="water-history"
+          />
+        ) : null}
         <Button
-          label={`${logs.length} ${logs.length === 1 ? 'drink' : 'drinks'} logged`}
-          icon={History}
+          label="Other amount"
+          icon={Plus}
           variant="ghost"
           size="compact"
-          onPress={() => setHistoryOpen(true)}
+          onPress={() => setCustomOpen(true)}
+          accessibilityLabel="Add another amount of water"
           style={styles.link}
-          testID="water-history"
+          testID="water-custom"
         />
-      ) : null}
+      </View>
 
       <Sheet
         visible={customOpen}
@@ -177,8 +188,12 @@ const styles = StyleSheet.create({
   card: { gap: SPACING.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   flex: { flex: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  link: { alignSelf: 'flex-start', marginTop: -SPACING.xs },
+  actions: { flexDirection: 'row', gap: SPACING.xs },
+  // Three equal buttons share the row; a label that doesn't fit wraps onto a second line.
+  quick: { flex: 1, minWidth: 0, paddingHorizontal: SPACING.xs },
+  // Ghost buttons: the negative margin lines their icons up with the card's content edge.
+  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: -SPACING.xs, marginHorizontal: -SPACING.xs },
+  link: { minWidth: 0, paddingHorizontal: SPACING.xs },
   customRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   logRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 48 },
 });

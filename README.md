@@ -27,7 +27,8 @@ compact bar above the tabs.
 "coming later"), remote push notifications (local reminders work), billing (the
 `user_entitlements` table exists and only the server can write it), and exercise demonstration
 media. Media must be licensed and reviewed by a person first; see
-[docs/EXERCISE_MEDIA.md](docs/EXERCISE_MEDIA.md).
+[docs/EXERCISE_MEDIA.md](docs/EXERCISE_MEDIA.md). The full list, with the differences from the
+Figma designs, is in the [roadmap](docs/ROADMAP.md).
 
 ## Stack
 
@@ -85,7 +86,8 @@ npx eas-cli@latest build --profile development --platform ios
 ```
 
 Or build locally with `npx expo run:ios` / `npx expo run:android`. The `ios/` and `android/`
-folders are generated: never edit them by hand.
+folders are generated: never edit them by hand. Step-by-step instructions for phones, including
+Apple and Android signing, are in [docs/DEVICES.md](docs/DEVICES.md).
 
 ## Scripts
 
@@ -117,7 +119,7 @@ src/utils/          Pure helpers: dates, units, numbers, text safety, errors, li
 supabase/           Migrations, Edge Functions and their shared, tested logic.
 tests/              Jest unit and integration tests.
 scripts/            Database and web end-to-end tests, catalog SQL, icons, web headers.
-docs/               Architecture, security, data sources, media and asset policies, release.
+docs/               Architecture, security, data sources, media and asset policies, devices, release, roadmap.
 ```
 
 ## Documentation
@@ -128,7 +130,9 @@ docs/               Architecture, security, data sources, media and asset polici
 - [Data sources](docs/DATA_SOURCES.md): food databases, licences and attribution.
 - [Exercise media](docs/EXERCISE_MEDIA.md): licensing and the required anatomy review.
 - [Assets](docs/ASSETS.md): icons, artwork and image licensing.
+- [Running on devices](docs/DEVICES.md): Android and iPhone builds, cloud or local.
 - [Release checklist](docs/RELEASE.md): everything to do before a store submission.
+- [Roadmap](docs/ROADMAP.md): what isn't built yet, and where the app differs from the designs.
 
 ## Design
 

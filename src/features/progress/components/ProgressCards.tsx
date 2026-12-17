@@ -109,8 +109,8 @@ export function WeightCard({
         </>
       )}
       <View style={styles.actions}>
-        <Button label="Log weight" icon={Scale} variant="secondary" size="compact" onPress={onLog} style={styles.flex} testID="log-weight" />
-        <Button label="Measurements" icon={Ruler} variant="outline" size="compact" onPress={() => router.push('/progress/measurements')} style={styles.flex} testID="open-measurements" />
+        <Button label="Log weight" icon={Scale} variant="secondary" size="compact" onPress={onLog} style={styles.action} testID="log-weight" />
+        <Button label="Measurements" icon={Ruler} variant="outline" size="compact" onPress={() => router.push('/progress/measurements')} style={styles.action} testID="open-measurements" />
       </View>
     </Card>
   );
@@ -132,9 +132,9 @@ export function TrainingCard({ weeks, unitSystem, streakWeeks }: { weeks: readon
     <Card style={styles.card} testID="training-card">
       <CardTitle icon={Dumbbell} title="Training" />
       <View style={styles.tiles}>
-        <StatTile label="Workouts" value={formatNumber(sessions)} style={styles.flex} />
-        <StatTile label="Working sets" value={formatNumber(sets)} style={styles.flex} />
-        <StatTile label="Streak" value={formatNumber(streakWeeks)} unit={streakWeeks === 1 ? 'week' : 'weeks'} tone="motivation" style={styles.flex} />
+        <StatTile label="Workouts" value={formatNumber(sessions)} plain />
+        <StatTile label="Working sets" value={formatNumber(sets)} plain />
+        <StatTile label="Streak" value={formatNumber(streakWeeks)} unit={streakWeeks === 1 ? 'week' : 'weeks'} tone="motivation" plain />
       </View>
       {sessions === 0 ? (
         <Text variant="supporting" color="textSecondary">
@@ -225,10 +225,10 @@ export function NutritionAveragesCard({ averages, days, hideCalories, unitSystem
         <>
           <View style={styles.tiles}>
             {hideCalories ? null : (
-              <StatTile label="Calories" value={averages.avgKcal === null ? '–' : formatNumber(averages.avgKcal)} unit="kcal" tone="accent" style={styles.flex} />
+              <StatTile label="Calories" value={averages.avgKcal === null ? '–' : formatNumber(averages.avgKcal)} unit="kcal" tone="accent" plain />
             )}
-            <StatTile label="Protein" value={averages.avgProteinG === null ? '–' : formatNumber(averages.avgProteinG)} unit="g" tone="progress" style={styles.flex} />
-            <StatTile label="Water" value={averages.avgWaterMl === null ? '–' : formatVolume(averages.avgWaterMl, unitSystem)} tone="hydration" style={styles.flex} />
+            <StatTile label="Protein" value={averages.avgProteinG === null ? '–' : formatNumber(averages.avgProteinG)} unit="g" tone="progress" plain />
+            <StatTile label="Water" value={averages.avgWaterMl === null ? '–' : formatVolume(averages.avgWaterMl, unitSystem)} tone="hydration" plain />
           </View>
           <Text variant="meta" color="textTertiary">
             Daily averages over the {averages.loggedDays} {averages.loggedDays === 1 ? 'day' : 'days'} with food logged
@@ -247,7 +247,9 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   flex: { flex: 1 },
   headline: { gap: 2 },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
+  // Side by side when both labels fit, stacked full width on narrow screens or with large text.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  action: { flexGrow: 1, paddingHorizontal: SPACING.sm },
   tiles: { flexDirection: 'row', gap: SPACING.sm },
   muscleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   muscleLabel: { width: 84 },
