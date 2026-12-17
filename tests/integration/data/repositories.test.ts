@@ -247,6 +247,84 @@ describe('workouts repository', () => {
     await repo.removeSession(done.id);
     expect(await repo.listSessions()).toHaveLength(0);
   });
+
+  describe('applying a weekly schedule', () => {
+    const day = (name: string, scheduledWeekdays: RoutineDraft['scheduledWeekdays']): RoutineDraft => ({ ...draft(), name, scheduledWeekdays });
+
+    it('adds each day as a scheduled routine after the existing ones', async () => {
+      const { ctx } = await createTestContext();
+      const repo = createWorkoutsRepository(ctx);
+      const mine = await repo.saveRoutine({ ...draft(), name: 'My own', scheduledWeekdays: [] });
+      const saved = await repo.applySchedule([day('Upper body A', [5, 1, 1]), day('Lower body A', [2])]);
+      expect(saved.map((r) => [r.name, r.scheduledWeekdays, r.position])).toEqual([
+        ['Upper body A', [1, 5], mine.position + 1],
+        ['Lower body A', [2], mine.position + 2],
+      ]);
+      const all = await repo.listRoutines();
+      expect(all.map((r) => r.name)).toEqual(['My own', 'Upper body A', 'Lower body A']);
+      expect(all.find((r) => r.name === 'My own')?.scheduledWeekdays).toEqual([]);
+    });
+
+    it('reuses a routine with the same name, keeping its exercises and edits', async () => {
+      const { ctx, clock } = await createTestContext();
+      const repo = createWorkoutsRepository(ctx);
+      const edited = await repo.saveRoutine({ ...draft(), name: 'Upper Body A', notes: 'my tweaks', scheduledWeekdays: [] });
+      clock.advance(1000);
+      const [reused] = await repo.applySchedule([{ ...day(' upper body a ', [4]), exercises: [] }]);
+      expect(reused?.id).toBe(edited.id);
+      expect(reused?.name).toBe('Upper Body A');
+      expect(reused?.notes).toBe('my tweaks');
+      expect(reused?.exercises).toHaveLength(1);
+      expect(reused?.scheduledWeekdays).toEqual([4]);
+      expect(reused!.updatedAt > edited.updatedAt).toBe(true);
+      expect(await repo.listRoutines()).toHaveLength(1);
+    });
+
+    it('uses each existing routine once, and never reuses an archived one', async () => {
+      const { ctx } = await createTestContext();
+      const repo = createWorkoutsRepository(ctx);
+      const archived = await repo.saveRoutine({ ...draft(), name: 'Push', scheduledWeekdays: [] });
+      await repo.setRoutineArchived(archived.id, true);
+      const saved = await repo.applySchedule([day('Push', [1]), day('Push', [4])]);
+      expect(saved[0]?.id).not.toBe(archived.id);
+      expect(saved[1]?.id).not.toBe(saved[0]?.id);
+      expect((await repo.listRoutines()).map((r) => r.scheduledWeekdays)).toEqual([[1], [4]]);
+    });
+
+    it('takes every other routine off the schedule without deleting it', async () => {
+      const { ctx } = await createTestContext();
+      const repo = createWorkoutsRepository(ctx);
+      const old = await repo.saveRoutine({ ...draft(), name: 'Old plan', scheduledWeekdays: [1, 3] });
+      const loose = await repo.saveRoutine({ ...draft(), name: 'Loose', scheduledWeekdays: [] });
+      await repo.applySchedule([day('Full body A', [1, 5])]);
+      const all = await repo.listRoutines();
+      expect(all.map((r) => r.id)).toEqual([old.id, loose.id, expect.any(String)]);
+      expect(all.find((r) => r.id === old.id)?.scheduledWeekdays).toEqual([]);
+      expect(all.find((r) => r.id === loose.id)?.updatedAt).toBe(loose.updatedAt);
+      const changed = await outbox(ctx);
+      expect(changed.filter((c) => c.table_name === 'routines').map((c) => c.row_id)).toContain(old.id);
+    });
+
+    it('validates every day before writing anything', async () => {
+      const { ctx } = await createTestContext();
+      const repo = createWorkoutsRepository(ctx);
+      const old = await repo.saveRoutine({ ...draft(), name: 'Old plan', scheduledWeekdays: [1] });
+      await expect(repo.applySchedule([day('Fine', [2]), day('  ', [3])])).rejects.toBeInstanceOf(ValidationError);
+      await expect(repo.applySchedule([day('Fine', [9 as never])])).rejects.toBeInstanceOf(ValidationError);
+      const all = await repo.listRoutines();
+      expect(all).toHaveLength(1);
+      expect(all[0]?.id).toBe(old.id);
+      expect(all[0]?.scheduledWeekdays).toEqual([1]);
+    });
+
+    it('clears the schedule when given no days', async () => {
+      const { ctx } = await createTestContext();
+      const repo = createWorkoutsRepository(ctx);
+      await repo.saveRoutine({ ...draft(), name: 'Old plan', scheduledWeekdays: [1] });
+      expect(await repo.applySchedule([])).toEqual([]);
+      expect((await repo.listRoutines())[0]?.scheduledWeekdays).toEqual([]);
+    });
+  });
 });
 
 describe('nutrition repository', () => {

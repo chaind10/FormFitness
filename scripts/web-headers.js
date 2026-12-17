@@ -12,8 +12,6 @@
 const { existsSync, writeFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 
-/** Food photos come only from these hosts (ALLOWED_IMAGE_HOSTS in supabase/functions/_shared/normalize-off.ts). */
-const IMAGE_HOSTS = ['https://images.openfoodfacts.org', 'https://static.openfoodfacts.org'];
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
@@ -44,7 +42,8 @@ function contentSecurityPolicy({ supabaseUrl } = {}) {
     ['script-src', "'self'", "'wasm-unsafe-eval'"],
     // React Native Web writes its styles at run time.
     ['style-src', "'self'", "'unsafe-inline'"],
-    ['img-src', "'self'", 'data:', 'blob:', ...IMAGE_HOSTS, ...withApi],
+    // Foods are drawn, not photographed, so no outside image host is needed; avatars come from the API.
+    ['img-src', "'self'", 'data:', 'blob:', ...withApi],
     ['font-src', "'self'", 'data:'],
     ['connect-src', "'self'", ...withApi],
     ['worker-src', "'self'", 'blob:'],

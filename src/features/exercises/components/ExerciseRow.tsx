@@ -40,7 +40,8 @@ export const ExerciseRow = memo(function ExerciseRow({ exercise, onPress, favori
     <View style={styles.row}>
       <PressableScale
         accessibilityRole={picking ? 'checkbox' : 'button'}
-        accessibilityState={picking ? { checked: picked, disabled } : { disabled }}
+        aria-checked={picking ? picked : undefined}
+        aria-disabled={disabled}
         accessibilityLabel={`${exercise.name}. ${summary}${exercise.isCustom ? '. Custom exercise' : ''}`}
         accessibilityHint={picking ? undefined : 'Opens exercise details'}
         onPress={() => onPress(exercise)}

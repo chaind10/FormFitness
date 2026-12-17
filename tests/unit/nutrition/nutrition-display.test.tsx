@@ -3,18 +3,20 @@
  * amounts, and the hide-calories privacy setting on every card that can show calories.
  */
 import type { Nutrients } from '@shared/food-model.ts';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import type { StoredTargets } from '@/features/goals/types';
 import { copyTargetDays } from '@/features/nutrition/components/CopySheet';
 import { DaySummaryCard, remainingText } from '@/features/nutrition/components/DaySummaryCard';
 import { formatQuantity, portionLabel, portionSummary } from '@/features/nutrition/components/FoodRow';
-import { MealCard } from '@/features/nutrition/components/MealCard';
+import { EntryRow } from '@/features/nutrition/components/EntryRow';
+import { MealCard, mealFoodsText } from '@/features/nutrition/components/MealCard';
 import { formatNutrient, MacroSummary, NutrientTable } from '@/features/nutrition/components/NutritionFacts';
 import { sumNutrients } from '@/features/nutrition/logic/nutrients';
 import type { DiaryEntry, FoodSnapshot } from '@/features/nutrition/types';
 import { quickWaterAmounts } from '@/features/nutrition/useQuickWater';
+import { waterProgressText } from '@/features/nutrition/components/WaterCard';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import type { DayKey } from '@/utils/dates';
 
@@ -181,21 +183,38 @@ describe('quickWaterAmounts', () => {
 describe('DaySummaryCard', () => {
   const totals = sumNutrients([{ energy_kcal: 1520, protein_g: 98, carbs_g: 160, fat_g: 52 }]);
 
-  it('shows calories against the target', async () => {
+  it('shows calories against the target, as "Energy intake"', async () => {
     await show(<DaySummaryCard totals={totals} targets={targets()} hideCalories={false} />);
+    expect(screen.getByText('Energy intake')).toBeOnTheScreen();
     expect(screen.getByTestId('kcal-remaining')).toHaveTextContent('580 kcal left');
-    expect(screen.getByLabelText('1,520 kilocalories of 2,100')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1,520 kilocalories of 2,100')).toHaveTextContent('1,520 / 2,100 kcal');
+  });
+
+  it('shows each macro with its target', async () => {
+    await show(<DaySummaryCard totals={totals} targets={targets()} hideCalories={false} />);
+    expect(screen.getByText('Protein 98 g')).toBeOnTheScreen();
+    expect(screen.getByText('Carbs 160 g')).toBeOnTheScreen();
+    expect(screen.getByText('Fat 52 g')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Protein: 98 grams of 140')).toBeOnTheScreen();
+    expect(screen.getByText('of 230 g')).toBeOnTheScreen();
+  });
+
+  it('shows macros without targets when none are tracked', async () => {
+    await show(<DaySummaryCard totals={totals} targets={targets({ trackMacros: false })} hideCalories={false} />);
+    expect(screen.getByLabelText('Fat: 52 grams')).toBeOnTheScreen();
+    expect(screen.queryByText(/^of /)).toBeNull();
   });
 
   it('shows no calorie figures at all when calories are hidden', async () => {
     await show(<DaySummaryCard totals={totals} targets={targets()} hideCalories />);
     expect(screen.getByText('Calories hidden')).toBeOnTheScreen();
+    expect(screen.queryByText('Energy intake')).toBeNull();
     expect(screen.queryByText(/1,520/)).toBeNull();
     expect(screen.queryByText(/2,100/)).toBeNull();
     expect(screen.queryByTestId('kcal-remaining')).toBeNull();
     expect(screen.queryByLabelText(/kilocalories/)).toBeNull();
     // Macros stay visible.
-    expect(screen.getByText('Protein')).toBeOnTheScreen();
+    expect(screen.getByText('Protein 98 g')).toBeOnTheScreen();
   });
 
   it('notes foods that do not list calories', async () => {
@@ -209,11 +228,42 @@ describe('DaySummaryCard', () => {
     await show(<DaySummaryCard totals={totals} targets={targets({ trackCalories: false, trackMacros: false })} hideCalories={false} onSetTargets={onSetTargets} />);
     expect(screen.getByTestId('set-targets')).toBeOnTheScreen();
     expect(screen.queryByTestId('kcal-remaining')).toBeNull();
+    expect(screen.getByText('1,520 kcal')).toBeOnTheScreen();
   });
 
   it('does not offer targets when they are set', async () => {
     await show(<DaySummaryCard totals={totals} targets={targets()} hideCalories={false} onSetTargets={jest.fn()} />);
     expect(screen.queryByTestId('set-targets')).toBeNull();
+  });
+
+  it('opens the micronutrients', async () => {
+    const onViewNutrients = jest.fn();
+    await show(<DaySummaryCard totals={totals} targets={targets()} hideCalories={false} onViewNutrients={onViewNutrients} />);
+    fireEvent.press(screen.getByTestId('view-nutrients'));
+    expect(onViewNutrients).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an empty day as zero, not as missing', async () => {
+    await show(<DaySummaryCard totals={sumNutrients([])} targets={targets()} hideCalories={false} />);
+    expect(screen.getByText('0 / 2,100 kcal')).toBeOnTheScreen();
+    expect(screen.getByTestId('kcal-remaining')).toHaveTextContent('2,100 kcal left');
+    expect(screen.getByText('Protein 0 g')).toBeOnTheScreen();
+  });
+});
+
+describe('mealFoodsText', () => {
+  it('names one or two foods', () => {
+    expect(mealFoodsText(['Banana'])).toBe('Banana');
+    expect(mealFoodsText(['Banana', 'Rolled oats'])).toBe('Banana & Rolled oats');
+  });
+
+  it('counts the rest after two', () => {
+    expect(mealFoodsText(['Banana', 'Rolled oats', 'Milk'])).toBe('Banana, Rolled oats & 1 more');
+    expect(mealFoodsText(['A', 'B', 'C', 'D', 'E'])).toBe('A, B & 3 more');
+  });
+
+  it('is empty for an empty meal', () => {
+    expect(mealFoodsText([])).toBe('');
   });
 });
 
@@ -221,23 +271,91 @@ describe('MealCard', () => {
   const entries = [entry('e1', OATS, 2, { energy_kcal: 303.2, protein_g: 10.6 }), entry('e2', BY_WEIGHT, 155, { energy_kcal: 587.45, protein_g: 20.5 })];
   const totals = sumNutrients(entries.map((e) => e.nutrients));
 
-  function meal(hideCalories: boolean) {
-    return show(<MealCard mealKey="breakfast" name="Breakfast" entries={entries} totals={totals} hideCalories={hideCalories} onAdd={jest.fn()} onOpenEntry={jest.fn()} onMenu={jest.fn()} />);
+  function meal(hideCalories: boolean, list = entries, handlers = { onOpen: jest.fn(), onAdd: jest.fn() }) {
+    return show(<MealCard mealKey="breakfast" name="Breakfast" entries={list} totals={sumNutrients(list.map((e) => e.nutrients))} hideCalories={hideCalories} {...handlers} />);
   }
 
-  it('shows calories per entry and for the meal', async () => {
+  it('shows the foods and the meal totals', async () => {
     await meal(false);
-    expect(screen.getByText('303')).toBeOnTheScreen();
+    expect(screen.getByText('Rolled oats & Rolled oats')).toBeOnTheScreen();
     expect(screen.getByText('891 kcal · 31 g protein')).toBeOnTheScreen();
-    expect(screen.getByTestId('entry-e1').props.accessibilityLabel).toContain('303 kilocalories');
+    expect(screen.getByText('Edit')).toBeOnTheScreen();
+    expect(screen.getByTestId('meal-breakfast').props.accessibilityLabel).toBe('Breakfast: Rolled oats & Rolled oats. 891 kilocalories · 31 g protein');
+    expect(totals.count).toBe(2);
   });
 
-  it('keeps calories out of the meal, its entries and their labels when hidden', async () => {
+  it('keeps calories out of the meal and its label when hidden', async () => {
     await meal(true);
-    expect(screen.queryByText('303')).toBeNull();
     expect(screen.queryByText(/kcal/)).toBeNull();
     expect(screen.getByText('31 g protein')).toBeOnTheScreen();
-    for (const id of ['entry-e1', 'entry-e2']) expect(screen.getByTestId(id).props.accessibilityLabel).not.toMatch(/kilocalories|calories/i);
+    expect(screen.getByTestId('meal-breakfast').props.accessibilityLabel).not.toMatch(/kilocalories|calories/i);
+  });
+
+  it('opens a meal with food in it', async () => {
+    const handlers = { onOpen: jest.fn(), onAdd: jest.fn() };
+    await meal(false, entries, handlers);
+    fireEvent.press(screen.getByTestId('meal-breakfast'));
+    expect(handlers.onOpen).toHaveBeenCalledWith('breakfast');
+    expect(handlers.onAdd).not.toHaveBeenCalled();
+  });
+
+  it('adds food to an empty meal', async () => {
+    const handlers = { onOpen: jest.fn(), onAdd: jest.fn() };
+    await meal(false, [], handlers);
+    expect(screen.getByText('Nothing logged yet')).toBeOnTheScreen();
+    expect(screen.getByText('Add')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('meal-breakfast'));
+    expect(handlers.onAdd).toHaveBeenCalledWith('breakfast');
+    expect(handlers.onOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('EntryRow', () => {
+  it('shows the food, its portion and calories', async () => {
+    const onPress = jest.fn();
+    const e = entry('e1', OATS, 2, { energy_kcal: 303.2, protein_g: 10.6 });
+    await show(<EntryRow entry={e} hideCalories={false} onPress={onPress} />);
+    expect(screen.getByText('Rolled oats')).toBeOnTheScreen();
+    expect(screen.getByText('2 × 1/2 cup')).toBeOnTheScreen();
+    expect(screen.getByText('303 kcal')).toBeOnTheScreen();
+    expect(screen.getByTestId('entry-e1').props.accessibilityLabel).toContain('303 kilocalories');
+    fireEvent.press(screen.getByTestId('entry-e1'));
+    expect(onPress).toHaveBeenCalledWith(e);
+  });
+
+  it('keeps calories out when hidden', async () => {
+    await show(<EntryRow entry={entry('e2', BY_WEIGHT, 155, { energy_kcal: 587.45 })} hideCalories onPress={jest.fn()} />);
+    expect(screen.queryByText(/kcal/)).toBeNull();
+    expect(screen.getByText('155 g')).toBeOnTheScreen();
+    expect(screen.getByTestId('entry-e2').props.accessibilityLabel).not.toMatch(/kilocalories|calories/i);
+  });
+
+  it('says when a food lists no calories instead of showing zero', async () => {
+    await show(<EntryRow entry={entry('e3', OATS, 1, { protein_g: 5 })} hideCalories={false} onPress={jest.fn()} />);
+    expect(screen.getByText('–')).toBeOnTheScreen();
+    expect(screen.getByTestId('entry-e3').props.accessibilityLabel).toContain('Calories not listed');
+  });
+});
+
+describe('waterProgressText', () => {
+  it('shows the total in the target’s unit, as in the designs', () => {
+    expect(waterProgressText(1500, 2500, 'metric')).toBe('1.5 / 2.5 L');
+    expect(waterProgressText(250, 2700, 'metric')).toBe('0.25 / 2.7 L');
+    expect(waterProgressText(3125, 2500, 'metric')).toBe('3.13 / 2.5 L');
+  });
+
+  it('stays in millilitres for a target under a litre', () => {
+    expect(waterProgressText(250, 750, 'metric')).toBe('250 / 750 ml');
+  });
+
+  it('shows only the total without a usable target', () => {
+    expect(waterProgressText(0, null, 'metric')).toBe('0 ml');
+    expect(waterProgressText(1500, 0, 'metric')).toBe('1.5 L');
+    expect(waterProgressText(1500, Number.NaN, 'metric')).toBe('1.5 L');
+  });
+
+  it('uses fluid ounces in imperial units', () => {
+    expect(waterProgressText(473, 2366, 'imperial')).toBe('16 / 80 fl oz');
   });
 });
 

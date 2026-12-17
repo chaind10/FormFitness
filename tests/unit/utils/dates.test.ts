@@ -7,6 +7,7 @@ import {
   dayRange,
   diffInDays,
   formatDayInHistory,
+  formatDayMedium,
   greetingFor,
   isValidDayKey,
   relativeDayLabel,
@@ -157,6 +158,11 @@ describe('history and sentence labels', () => {
   it('crosses year boundaries correctly', () => {
     expect(relativeDayPhrase(k('2026-12-31'), k('2027-01-01'), 'en-US')).toBe('yesterday');
     expect(relativeDayPhrase(k('2028-02-29'), k('2028-03-01'), 'en-US')).toBe('yesterday');
+  });
+
+  it('writes the medium date with the weekday, as under the Today title', () => {
+    expect(formatDayMedium(k('2026-12-16'), 'en-US')).toBe('Wednesday, Dec 16');
+    expect(formatDayMedium(k('2028-02-29'), 'en-US')).toBe('Tuesday, Feb 29');
   });
 
   it('names every weekday, starting from Sunday', () => {

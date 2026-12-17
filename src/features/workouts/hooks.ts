@@ -34,6 +34,11 @@ export function useReorderRoutines() {
   return useRepoMutation((repos, ids: readonly string[]) => repos.workouts.reorderRoutines(ids), ['routines']);
 }
 
+/** Schedules a weekly plan's routines (see `applySchedule`). */
+export function useApplySchedule() {
+  return useRepoMutation((repos, days: readonly RoutineDraft[]) => repos.workouts.applySchedule(days), ['routines']);
+}
+
 export function useRemoveRoutine() {
   return useRepoMutation((repos, id: string) => repos.workouts.removeRoutine(id), ['routines']);
 }

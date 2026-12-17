@@ -1,15 +1,17 @@
 import type { FoodSource } from '@shared/food-model.ts';
-import { Plus } from 'lucide-react-native';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/display';
-import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
+import { foodArtFor } from '@/features/nutrition/art/food-art';
+import { FoodArt } from '@/features/nutrition/components/FoodArt';
 import { scaleNutrients } from '@/features/nutrition/logic/nutrients';
 import type { FoodSnapshot } from '@/features/nutrition/types';
-import { RADII, SIZES, SPACING } from '@/theme/tokens';
+import { SIZES, SPACING } from '@/theme/tokens';
 
 /** Rounds a serving count for display: 1, 1.5, 0.33. */
 export function formatQuantity(quantity: number): string {
@@ -55,51 +57,52 @@ export const FoodRow = memo(function FoodRow({ title, brand, subtitle, source, i
   const badge = SOURCE_BADGE[source];
   const spoken = [title, brand, subtitle, incomplete ? 'Some nutrition values are missing' : null, notice].filter(Boolean).join('. ');
   return (
-    <View style={styles.row}>
+    <Card padded={false} style={styles.card}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={spoken}
-        accessibilityHint="Opens the food details"
+        accessibilityHint="Opens the food to choose the serving"
         onPress={onPress}
         pressedOverlay
         pressedScale={1}
         style={styles.main}
         testID={testID}
       >
-        <View style={styles.titleRow}>
-          <Text variant="bodyStrong" numberOfLines={2} style={styles.shrink}>
-            {title}
+        <FoodArt kind={foodArtFor(title)} size={56} />
+        <View style={styles.text}>
+          <View style={styles.titleRow}>
+            <Text variant="bodyStrong" numberOfLines={2} style={styles.shrink}>
+              {title}
+            </Text>
+            {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
+          </View>
+          {brand ? (
+            <Text variant="supporting" color="textSecondary" numberOfLines={1}>
+              {brand}
+            </Text>
+          ) : null}
+          <Text variant="meta" color="textSecondary" numberOfLines={2}>
+            {incomplete ? `${subtitle} · values missing` : subtitle}
           </Text>
-          {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
+          {notice ? <Badge label={notice} tone="motivation" style={styles.notice} /> : null}
+          <Text variant="meta" weight="bold" color="accentText">
+            Edit
+          </Text>
         </View>
-        {brand ? (
-          <Text variant="supporting" color="textSecondary" numberOfLines={1}>
-            {brand}
-          </Text>
-        ) : null}
-        <Text variant="meta" color="textTertiary" numberOfLines={2}>
-          {incomplete ? `${subtitle} · values missing` : subtitle}
-        </Text>
-        {notice ? <Badge label={notice} tone="motivation" style={styles.notice} /> : null}
       </PressableScale>
       {onQuickAdd ? (
-        <IconButton
-          icon={Plus}
-          variant="tonal"
-          accessibilityLabel={quickAddLabel ?? `Add ${title}`}
-          onPress={onQuickAdd}
-          iconSize={SIZES.iconSm}
-          testID={testID ? `${testID}-add` : undefined}
-        />
+        <Button label="Add" size="compact" onPress={onQuickAdd} accessibilityLabel={quickAddLabel ?? `Add ${title}`} style={styles.add} testID={testID ? `${testID}-add` : undefined} />
       ) : null}
-    </View>
+    </Card>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  main: { flex: 1, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs, borderRadius: RADII.md, gap: 2, minHeight: SIZES.touch },
+  card: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.xs, overflow: 'hidden' },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.sm, minHeight: SIZES.touch },
+  text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   shrink: { flexShrink: 1 },
   notice: { alignSelf: 'flex-start', marginTop: SPACING.xxs },
+  add: { minWidth: 64, marginRight: SPACING.sm, alignSelf: 'center' },
 });

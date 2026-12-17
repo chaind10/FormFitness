@@ -38,6 +38,16 @@ interface ProviderButtonProps {
   label?: string;
 }
 
+/**
+ * Colours for the drawn buttons. Google's come from its branding guidelines (the neutral style on
+ * dark backgrounds, the light style on light ones), which is also the light button of the designs.
+ * Apple's drawn button (the web) follows the designs: a dark button with white text.
+ */
+const GOOGLE = {
+  dark: { bg: '#F2F2F2', fg: '#1F1F1F', border: undefined },
+  light: { bg: '#FFFFFF', fg: '#1F1F1F', border: '#747775' },
+} as const;
+
 /** "Continue with Google/Apple" following each provider's branding rules. */
 export function ProviderButton({ provider, onPress, disabled = false, label }: ProviderButtonProps) {
   const { colors, scheme } = useTheme();
@@ -49,7 +59,7 @@ export function ProviderButton({ provider, onPress, disabled = false, label }: P
   const text = label ?? (provider === 'apple' ? 'Continue with Apple' : 'Continue with Google');
 
   if (provider === 'apple' && nativeApple && Platform.OS === 'ios') {
-    // Apple requires its own button on iOS.
+    // iOS requires Apple's own button, in one of its styles: white on dark backgrounds, black on light ones.
     return (
       <AppleAuthentication.AppleAuthenticationButton
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
@@ -63,28 +73,31 @@ export function ProviderButton({ provider, onPress, disabled = false, label }: P
     );
   }
 
-  const appleStyle = scheme === 'dark' ? { bg: '#FFFFFF', fg: '#000000' } : { bg: '#000000', fg: '#FFFFFF' };
   const isApple = provider === 'apple';
+  const google = GOOGLE[scheme];
+  const look = isApple
+    ? scheme === 'dark'
+      ? { bg: colors.elevated, fg: '#FFFFFF', border: colors.border }
+      : { bg: '#000000', fg: '#FFFFFF', border: undefined }
+    : google;
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={text}
-      accessibilityState={{ disabled }}
+      aria-disabled={disabled}
       disabled={disabled}
       pressedOverlay
       onPress={() => onPress(provider)}
       style={[
         styles.button,
         styles.custom,
-        isApple
-          ? { backgroundColor: appleStyle.bg }
-          : { backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1.5 },
-        { opacity: disabled ? 0.45 : 1 },
+        { backgroundColor: look.bg, opacity: disabled ? 0.45 : 1 },
+        look.border ? { borderColor: look.border, borderWidth: 1 } : null,
       ]}
       testID={`continue-${provider}`}
     >
-      {isApple ? <AppleGlyph color={appleStyle.fg} /> : <GoogleGlyph />}
-      <Text variant="label" style={isApple ? { color: appleStyle.fg } : undefined}>
+      {isApple ? <AppleGlyph color={look.fg} /> : <GoogleGlyph />}
+      <Text variant="label" style={{ color: look.fg }} maxFontSizeMultiplier={1.4}>
         {text}
       </Text>
     </PressableScale>
@@ -96,8 +109,8 @@ export function ProviderButtons({ onPress, disabled }: { onPress: (provider: Soc
   const showApple = Platform.OS === 'ios' || Platform.OS === 'web';
   return (
     <View style={styles.stack}>
-      {showApple ? <ProviderButton provider="apple" onPress={onPress} disabled={disabled} /> : null}
       <ProviderButton provider="google" onPress={onPress} disabled={disabled} />
+      {showApple ? <ProviderButton provider="apple" onPress={onPress} disabled={disabled} /> : null}
     </View>
   );
 }

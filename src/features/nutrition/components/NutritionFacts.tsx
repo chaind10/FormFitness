@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { meterColors, type MeterTone } from '@/components/ui/controls';
 import { Divider } from '@/components/ui/display';
-import { Text } from '@/components/ui/Text';
+import { Text, type TextColor } from '@/components/ui/Text';
 import { macroEnergySplit } from '@/features/nutrition/logic/nutrients';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
@@ -11,8 +11,8 @@ import { RADII, SPACING } from '@/theme/tokens';
 /** Macro series in a fixed order. Colour carries identity; every value is also labelled. */
 export const MACROS: readonly { key: 'protein_g' | 'carbs_g' | 'fat_g'; label: string; tone: MeterTone; split: 'protein' | 'carbs' | 'fat' }[] = [
   { key: 'protein_g', label: 'Protein', tone: 'progress', split: 'protein' },
-  { key: 'carbs_g', label: 'Carbs', tone: 'hydration', split: 'carbs' },
-  { key: 'fat_g', label: 'Fat', tone: 'motivation', split: 'fat' },
+  { key: 'carbs_g', label: 'Carbs', tone: 'motivation', split: 'carbs' },
+  { key: 'fat_g', label: 'Fat', tone: 'hydration', split: 'fat' },
 ];
 
 /** "12.5 g", "<0.1 g", "0 mg". Unknown values are not formatted at all. */
@@ -24,50 +24,42 @@ export function formatNutrient(key: NutrientKey, value: number): string {
   return `${rounded.toLocaleString(undefined, { maximumFractionDigits: def.precision })} ${def.unit}`;
 }
 
-/** Calories (unless hidden) and the three macros as large figures with an energy split bar. */
+/** Text colour of each series' figure, as in the designs (the text variants meet 4.5:1). */
+const FIGURE_TEXT: Record<(typeof MACROS)[number]['key'], TextColor> = {
+  protein_g: 'progressText',
+  carbs_g: 'motivationText',
+  fat_g: 'hydrationText',
+};
+
+/** "165 kcal · 31 g protein · 0 g carbs · 3.6 g fat" as four figures in their series colours. */
 export function MacroSummary({ nutrients, hideCalories, testID }: { nutrients: Nutrients; hideCalories: boolean; testID?: string }) {
   const kcal = nutrients.energy_kcal;
   return (
-    <View style={styles.summary} testID={testID}>
+    <View style={styles.figures} testID={testID}>
       {hideCalories ? null : (
-        <View
-          accessible
-          accessibilityLabel={kcal === undefined ? 'Calories not listed' : `${Math.round(kcal)} kilocalories`}
-          style={styles.kcal}
-        >
-          <Text variant="display" tabular>
+        <View accessible accessibilityLabel={kcal === undefined ? 'Calories not listed' : `${Math.round(kcal)} kilocalories`} style={styles.figure}>
+          <Text variant="metric" tabular color={kcal === undefined ? 'textTertiary' : 'accentText'} numberOfLines={1} adjustsFontSizeToFit>
             {kcal === undefined ? '–' : Math.round(kcal).toLocaleString()}
           </Text>
-          <Text variant="supporting" color="textSecondary">
-            {kcal === undefined ? 'calories not listed' : 'kcal'}
+          <Text variant="meta" color="textSecondary">
+            {kcal === undefined ? 'kcal not listed' : 'kcal'}
           </Text>
         </View>
       )}
-      <View style={styles.macroRow}>
-        {MACROS.map((m) => (
-          <MacroFigure key={m.key} nutrientKey={m.key} label={m.label} tone={m.tone} value={nutrients[m.key]} />
-        ))}
-      </View>
-      <MacroSplitBar nutrients={nutrients} />
-    </View>
-  );
-}
-
-function MacroFigure({ nutrientKey, label, tone, value }: { nutrientKey: NutrientKey; label: string; tone: MeterTone; value: number | undefined }) {
-  const { colors } = useTheme();
-  const { fill } = meterColors(tone, colors);
-  const text = value === undefined ? 'not listed' : formatNutrient(nutrientKey, value);
-  return (
-    <View accessible accessibilityLabel={`${label}: ${text}`} style={styles.macro}>
-      <View style={styles.macroLabel}>
-        <View style={[styles.dot, { backgroundColor: fill }]} />
-        <Text variant="meta" color="textSecondary">
-          {label}
-        </Text>
-      </View>
-      <Text variant="bodyStrong" tabular>
-        {value === undefined ? '–' : text}
-      </Text>
+      {MACROS.map((m) => {
+        const value = nutrients[m.key];
+        const text = value === undefined ? 'not listed' : formatNutrient(m.key, value);
+        return (
+          <View key={m.key} accessible accessibilityLabel={`${m.label}: ${text}`} style={styles.figure}>
+            <Text variant="metric" tabular color={value === undefined ? 'textTertiary' : FIGURE_TEXT[m.key]} numberOfLines={1} adjustsFontSizeToFit>
+              {value === undefined ? '–' : text}
+            </Text>
+            <Text variant="meta" color="textSecondary">
+              {m.label}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -170,12 +162,8 @@ export function NutrientTable({ nutrients, hideCalories, testID }: { nutrients: 
 }
 
 const styles = StyleSheet.create({
-  summary: { gap: SPACING.md },
-  kcal: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.xs },
-  macroRow: { flexDirection: 'row', gap: SPACING.sm },
-  macro: { flex: 1, gap: 2 },
-  macroLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  figures: { flexDirection: 'row', gap: SPACING.sm },
+  figure: { flex: 1, gap: 2, minWidth: 0 },
   splitWrap: { gap: SPACING.xs },
   split: { flexDirection: 'row', height: 8, borderRadius: RADII.sm, overflow: 'hidden', gap: 2 },
   splitLegend: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.xs },

@@ -1,25 +1,34 @@
 import { router } from 'expo-router';
-import { Dumbbell, EyeOff, Medal, Ruler, Scale, Trophy } from 'lucide-react-native';
+import { ArrowDownRight, ArrowUpRight, Dumbbell, EyeOff, Medal, Plus, Ruler, Scale, Trophy } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BarChart, type BarDatum } from '@/components/charts/BarChart';
 import { LineChart, type LinePoint } from '@/components/charts/LineChart';
+import { ProgressRing } from '@/components/charts/ProgressRing';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/controls';
-import { Divider, EmptyState, ListRow, StatTile } from '@/components/ui/display';
-import { Text } from '@/components/ui/Text';
+import { EmptyState, Eyebrow, StatTile } from '@/components/ui/display';
+import { Text, type TextColor } from '@/components/ui/Text';
 import { MUSCLE_GROUP_LABELS, MUSCLE_GROUPS, type MuscleGroup } from '@/features/exercises/types';
-import type { NutritionAverages } from '@/features/progress/logic/overview';
+import {
+  formatLoad,
+  formatPercentChange,
+  spokenLoad,
+  type Consistency,
+  type NutritionAverages,
+  type StreakWeek,
+  type VolumeComparison,
+} from '@/features/progress/logic/overview';
 import type { WeeklyVolumePoint } from '@/features/progress/logic/progress';
 import { formatRecordValue } from '@/features/workouts/format';
 import { RECORD_LABELS } from '@/features/workouts/logic/performance';
 import type { RecordEvent } from '@/features/workouts/logic/records';
 import { useTheme } from '@/theme/ThemeProvider';
-import { SPACING } from '@/theme/tokens';
+import { RADII, SPACING } from '@/theme/tokens';
 import { formatDayShort, relativeDayLabel, toDayKey } from '@/utils/dates';
-import { formatNumber, formatVolume, formatWeight, weightFromKg, weightUnitLabel, type UnitSystem } from '@/utils/units';
+import { formatFixed, formatNumber, formatVolume, formatWeight, weightFromKg, weightUnitLabel, type UnitSystem } from '@/utils/units';
 
 function CardTitle({ icon: Icon, title, right }: { icon: typeof Scale; title: string; right?: ReactNode }) {
   const { colors } = useTheme();
@@ -34,19 +43,20 @@ function CardTitle({ icon: Icon, title, right }: { icon: typeof Scale; title: st
   );
 }
 
-function HiddenMark() {
+function HiddenMark({ label = 'Weight numbers are hidden in your privacy settings' }: { label?: string }) {
   const { colors } = useTheme();
   return (
-    <View accessible accessibilityLabel="Weight numbers are hidden in your privacy settings">
+    <View accessible accessibilityLabel={label}>
       <EyeOff size={18} color={colors.textSecondary} />
     </View>
   );
 }
 
-export function WeightCard({
+/** The smoothed body-weight trend: latest value, change over the range, and the line. */
+export function WeightTrendCard({
   points,
   latestTrendKg,
-  rateText,
+  changeText,
   unitSystem,
   hideWeight,
   isMinor,
@@ -54,46 +64,56 @@ export function WeightCard({
 }: {
   points: readonly LinePoint[];
   latestTrendKg: number | null;
-  rateText: string | null;
+  changeText: string | null;
   unitSystem: UnitSystem;
   hideWeight: boolean;
   isMinor: boolean;
   onLog: () => void;
 }) {
   const unit = weightUnitLabel(unitSystem);
+  const showChange = Boolean(changeText) && !hideWeight && !isMinor;
   return (
-    <Card style={styles.card} testID="weight-card">
-      <CardTitle
-        icon={Scale}
-        title="Body weight"
-        right={hideWeight ? <HiddenMark /> : null}
-      />
+    <Card tone="accent" style={styles.card} testID="weight-card">
+      <View style={styles.eyebrowRow}>
+        <Eyebrow label="Body weight" tone="accent" style={styles.flex} />
+        {hideWeight ? <HiddenMark /> : null}
+      </View>
       {points.length === 0 ? (
         <Text variant="supporting" color="textSecondary">
-          Log your weight to see a trend. Day-to-day changes are mostly water; the trend line smooths them out.
+          Log your weight to see a trend. Day-to-day changes are mostly water; the trend smooths them out.
         </Text>
       ) : (
         <>
-          {!hideWeight && latestTrendKg !== null ? (
-            <View style={styles.headline}>
-              <Text variant="title" tabular>
-                {formatNumber(weightFromKg(latestTrendKg, unitSystem), 1)}
-                <Text variant="body" color="textSecondary">{` ${unit} trend`}</Text>
+          <View style={styles.headlineRow}>
+            {!hideWeight && latestTrendKg !== null ? (
+              <Text
+                variant="title"
+                tabular
+                accessibilityLabel={`Trend weight ${formatFixed(weightFromKg(latestTrendKg, unitSystem), 1)} ${unitSystem === 'imperial' ? 'pounds' : 'kilograms'}`}
+                testID="weight-value"
+              >
+                {`${formatFixed(weightFromKg(latestTrendKg, unitSystem), 1)} ${unit}`}
               </Text>
-              {rateText && !isMinor ? (
-                <Text variant="supporting" color="textSecondary" testID="weight-rate">
-                  {rateText}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
+            ) : (
+              <Text variant="supporting" color="textSecondary">
+                {hideWeight ? 'Numbers hidden' : ''}
+              </Text>
+            )}
+            {showChange ? (
+              <Text variant="supportingStrong" color="accentText" style={styles.change} testID="weight-change">
+                {changeText}
+              </Text>
+            ) : null}
+          </View>
           {points.length >= 2 ? (
             <LineChart
               points={points}
               formatY={(v) => `${formatNumber(v, 1)} ${unit}`}
-              tone="progress"
+              tone="accent"
+              variant="area"
+              height={140}
               hideValues={hideWeight}
-              accessibilityLabel={hideWeight ? 'Weight trend chart. Numbers are hidden.' : `Weight trend chart with ${points.length} weigh-ins`}
+              accessibilityLabel={hideWeight ? 'Weight trend chart. Numbers are hidden.' : `Weight trend chart with ${points.length} weigh-ins. Press and drag to read a day.`}
               testID="weight-chart"
             />
           ) : (
@@ -102,24 +122,196 @@ export function WeightCard({
             </Text>
           )}
           {isMinor ? (
-            <Text variant="meta" color="textTertiary">
+            <Text variant="meta" color="textSecondary">
               While you are still growing, weight going up is normal and healthy. Focus on strength, energy and sleep.
             </Text>
           ) : null}
         </>
       )}
       <View style={styles.actions}>
-        <Button label="Log weight" icon={Scale} variant="secondary" size="compact" onPress={onLog} style={styles.action} testID="log-weight" />
-        <Button label="Measurements" icon={Ruler} variant="outline" size="compact" onPress={() => router.push('/progress/measurements')} style={styles.action} testID="open-measurements" />
+        <Button label="Log weight" icon={Plus} variant="tonal" tone="accent" size="compact" onPress={onLog} style={styles.action} testID="log-weight" />
+        <Button
+          label="Measurements"
+          icon={Ruler}
+          variant="ghost"
+          size="compact"
+          onPress={() => router.push('/progress/measurements')}
+          style={styles.action}
+          testID="open-measurements"
+        />
       </View>
     </Card>
   );
 }
 
-export function TrainingCard({ weeks, unitSystem, streakWeeks }: { weeks: readonly WeeklyVolumePoint[]; unitSystem: UnitSystem; streakWeeks: number }) {
-  const sessions = weeks.reduce((t, w) => t + w.sessions, 0);
-  const sets = weeks.reduce((t, w) => t + w.workingSets, 0);
-  const volume = weeks.reduce((t, w) => t + w.volumeKg, 0);
+/** Workouts done against the plan, as a ring. */
+export function ConsistencyCard({ consistency }: { consistency: Consistency }) {
+  const { completed, planned, percent, fromSchedule } = consistency;
+  return (
+    <Card tone="hydration" style={styles.tile} testID="consistency-card">
+      <Eyebrow label="Consistency" tone="hydration" />
+      <ProgressRing
+        value={completed}
+        target={planned}
+        tone="hydration"
+        size={104}
+        strokeWidth={9}
+        accessibilityLabel="Consistency"
+        valueText={`${formatNumber(completed)} of ${formatNumber(planned)} ${fromSchedule ? 'scheduled workouts so far' : 'workouts in your weekly target'}, ${percent}%`}
+        style={styles.ring}
+        testID="consistency-ring"
+      >
+        <Text variant="metric" tabular maxFontSizeMultiplier={1.2}>{`${percent}%`}</Text>
+        <Text variant="meta" color="textSecondary" tabular maxFontSizeMultiplier={1.2}>
+          {`${formatNumber(completed)} / ${formatNumber(planned)}`}
+        </Text>
+      </ProgressRing>
+      <Text variant="supporting" color="textSecondary" align="center">
+        Workouts completed
+      </Text>
+    </Card>
+  );
+}
+
+/** Weeks in a row that met the weekly workout target, with the last few weeks as bars. */
+export function StreakCard({ streakWeeks, weeks, target }: { streakWeeks: number; weeks: readonly StreakWeek[]; target: number }) {
+  const { colors } = useTheme();
+  const met = weeks.filter((w) => w.met).length;
+  return (
+    <Card tone="motivation" style={styles.tile} testID="streak-card">
+      <Eyebrow label="Current streak" tone="motivation" />
+      <View style={styles.streakBody}>
+        <Text variant="title" color="motivationText" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="streak-value">
+          {`${formatNumber(streakWeeks)} ${streakWeeks === 1 ? 'week' : 'weeks'}`}
+        </Text>
+        <Text variant="supporting" color="textSecondary">
+          {streakWeeks > 0 ? 'Keep showing up.' : `Reach ${target} ${target === 1 ? 'workout' : 'workouts'} in a week to start one.`}
+        </Text>
+      </View>
+      <View
+        style={styles.bars}
+        accessible
+        accessibilityLabel={`Last ${weeks.length} weeks: ${met} met your target of ${target} ${target === 1 ? 'workout' : 'workouts'}.`}
+        testID="streak-weeks"
+      >
+        {weeks.map((w) => (
+          <View
+            key={w.weekStart}
+            style={[
+              styles.bar,
+              w.met
+                ? { backgroundColor: colors.motivation }
+                : w.current
+                  ? { borderColor: colors.motivation, borderWidth: 1.5 }
+                  : { backgroundColor: colors.motivationMuted },
+            ]}
+          />
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/** Total load lifted in the range, and how it compares with the period before. */
+export function VolumeCard({ comparison, unitSystem, period }: { comparison: VolumeComparison; unitSystem: UnitSystem; period: string }) {
+  const { colors } = useTheme();
+  const change = comparison.changePercent;
+  const Arrow = change !== null && change < 0 ? ArrowDownRight : ArrowUpRight;
+  const changeText = change === null ? null : formatPercentChange(change);
+  const spokenChange =
+    change === null ? '' : changeText === '0%' ? ', the same as the period before' : `, ${change > 0 ? 'up' : 'down'} ${formatNumber(Math.abs(change), 1)}% on the period before`;
+  return (
+    <Card
+      tone="progress"
+      style={styles.card}
+      accessibilityLabel={`Training volume ${period}: ${spokenLoad(comparison.volumeKg, unitSystem)}${spokenChange}.`}
+      testID="volume-card"
+    >
+      <Eyebrow label="Training volume" tone="progress" />
+      <View style={styles.headlineRow}>
+        <Text variant="metric" tabular testID="volume-value">
+          {formatLoad(comparison.volumeKg, unitSystem)}
+        </Text>
+        {changeText ? (
+          <View style={styles.changeRow} testID="volume-change">
+            <Text variant="bodyStrong" color="progressText" tabular>
+              {changeText}
+            </Text>
+            {changeText === '0%' ? null : <Arrow size={18} color={colors.progressText} strokeWidth={2.4} />}
+          </View>
+        ) : (
+          <Text variant="meta" color="textSecondary" style={styles.change}>
+            {`${formatNumber(comparison.sessions)} ${comparison.sessions === 1 ? 'workout' : 'workouts'} ${period}`}
+          </Text>
+        )}
+      </View>
+    </Card>
+  );
+}
+
+const RECORD_COLORS: readonly TextColor[] = ['accentText', 'motivationText', 'progressText'];
+const BODY_KINDS = new Set(['maxReps', 'maxDurationSeconds', 'maxDistanceM']);
+
+/** Records set in the range, one row per exercise. */
+export function RecordsList({ rows, unitSystem, hideWeight }: { rows: readonly RecordEvent[]; unitSystem: UnitSystem; hideWeight: boolean }) {
+  const today = toDayKey();
+  if (rows.length === 0) {
+    return (
+      <Card testID="records-card">
+        <EmptyState icon={Trophy} title="No records in this period" message="Beat a previous best and it shows up here." compact tone="motivation" />
+      </Card>
+    );
+  }
+  return (
+    <View style={styles.records} testID="records-card">
+      {rows.map((r, i) => {
+        const hidden = hideWeight && !BODY_KINDS.has(r.kind);
+        const value = formatRecordValue(r.kind, r.value, unitSystem);
+        const when = relativeDayLabel(toDayKey(new Date(r.achievedAt)), today);
+        return (
+          <Card
+            key={`${r.exerciseId}-${r.kind}`}
+            padded={false}
+            style={styles.recordRow}
+            onPress={() => router.push(`/exercises/${encodeURIComponent(r.exerciseId)}`)}
+            accessibilityLabel={`${r.exerciseName}. ${RECORD_LABELS[r.kind]}${hidden ? '' : `, ${value}`}. ${when}.`}
+            accessibilityHint="Opens the exercise"
+            testID={`record-${r.exerciseId}`}
+          >
+            <View style={styles.flex}>
+              <Text variant="bodyStrong" numberOfLines={1}>
+                {r.exerciseName}
+              </Text>
+              <Text variant="meta" color="textSecondary" numberOfLines={1}>
+                {`${RECORD_LABELS[r.kind]} · ${when}`}
+              </Text>
+            </View>
+            {hidden ? (
+              <HiddenMark />
+            ) : (
+              <Text variant="bodyStrong" color={RECORD_COLORS[i % RECORD_COLORS.length]} tabular>
+                {value}
+              </Text>
+            )}
+          </Card>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Totals for the range, with a bar for each calendar week's volume. */
+export function TrainingCard({
+  weeks,
+  totals,
+  unitSystem,
+  showChart,
+}: {
+  weeks: readonly WeeklyVolumePoint[];
+  totals: VolumeComparison;
+  unitSystem: UnitSystem;
+  showChart: boolean;
+}) {
   const today = toDayKey();
   const data: BarDatum[] = weeks.map((w) => ({
     key: w.weekStart,
@@ -128,26 +320,27 @@ export function TrainingCard({ weeks, unitSystem, streakWeeks }: { weeks: readon
     valueText: `${formatWeight(w.volumeKg, unitSystem, 0)} · ${w.sessions} ${w.sessions === 1 ? 'workout' : 'workouts'}`,
     accessibilityLabel: `Week of ${relativeDayLabel(w.weekStart, today)}: ${formatWeight(w.volumeKg, unitSystem, 0)} lifted in ${w.sessions} ${w.sessions === 1 ? 'workout' : 'workouts'}`,
   }));
+  const weeklyWorkouts = weeks.reduce((t, w) => t + w.sessions, 0);
   return (
     <Card style={styles.card} testID="training-card">
-      <CardTitle icon={Dumbbell} title="Training" />
+      <CardTitle icon={Dumbbell} title="Workouts and volume" />
       <View style={styles.tiles}>
-        <StatTile label="Workouts" value={formatNumber(sessions)} plain />
-        <StatTile label="Working sets" value={formatNumber(sets)} plain />
-        <StatTile label="Streak" value={formatNumber(streakWeeks)} unit={streakWeeks === 1 ? 'week' : 'weeks'} tone="motivation" plain />
+        <StatTile label="Workouts" value={formatNumber(totals.sessions)} plain />
+        <StatTile label="Working sets" value={formatNumber(totals.workingSets)} plain />
+        <StatTile label="Volume" value={formatLoad(totals.volumeKg, unitSystem)} plain />
       </View>
-      {sessions === 0 ? (
+      {weeklyWorkouts === 0 ? (
         <Text variant="supporting" color="textSecondary">
           Finish a workout to see your weekly volume here.
         </Text>
-      ) : (
+      ) : showChart ? (
         <>
-          <Text variant="supporting" color="textSecondary">
-            Weekly volume · {formatWeight(volume, unitSystem, 0)} in total
+          <Text variant="meta" color="textSecondary">
+            Volume by calendar week
           </Text>
           <BarChart data={data} tone="progress" testID="volume-chart" />
         </>
-      )}
+      ) : null}
     </Card>
   );
 }
@@ -183,36 +376,6 @@ export function MuscleBalanceCard({ sets, title }: { sets: Record<MuscleGroup, n
   );
 }
 
-export function RecordsCard({ records, unitSystem, hideWeight }: { records: readonly RecordEvent[]; unitSystem: UnitSystem; hideWeight: boolean }) {
-  const today = toDayKey();
-  return (
-    <Card padded={false} style={styles.listCard} testID="records-card">
-      <View style={styles.padded}>
-        <CardTitle icon={Trophy} title="Recent records" />
-      </View>
-      {records.length === 0 ? (
-        <View style={styles.padded}>
-          <EmptyState icon={Trophy} title="No records yet" message="Beat a previous best and it shows up here." compact tone="motivation" />
-        </View>
-      ) : (
-        records.map((r, i) => (
-          <View key={`${r.sessionId}-${r.exerciseId}-${r.kind}`}>
-            {i > 0 ? <Divider inset={SPACING.md} /> : null}
-            <ListRow
-              title={r.exerciseName}
-              subtitle={`${RECORD_LABELS[r.kind]} · ${relativeDayLabel(toDayKey(new Date(r.achievedAt)), today)}`}
-              value={hideWeight && r.kind !== 'maxReps' && r.kind !== 'maxDurationSeconds' && r.kind !== 'maxDistanceM' ? null : formatRecordValue(r.kind, r.value, unitSystem)}
-              icon={Trophy}
-              iconTone="motivation"
-              onPress={() => router.push(`/exercises/${encodeURIComponent(r.exerciseId)}`)}
-            />
-          </View>
-        ))
-      )}
-    </Card>
-  );
-}
-
 export function NutritionAveragesCard({ averages, days, hideCalories, unitSystem }: { averages: NutritionAverages; days: number; hideCalories: boolean; unitSystem: UnitSystem }) {
   return (
     <Card style={styles.card} testID="nutrition-averages">
@@ -242,11 +405,19 @@ export function NutritionAveragesCard({ averages, days, hideCalories, unitSystem
 
 const styles = StyleSheet.create({
   card: { gap: SPACING.md },
-  listCard: { overflow: 'hidden' },
-  padded: { padding: SPACING.md, paddingBottom: SPACING.xs },
+  tile: { flex: 1, gap: SPACING.sm, minWidth: 150 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   flex: { flex: 1 },
-  headline: { gap: 2 },
+  headlineRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: SPACING.sm, rowGap: 2 },
+  change: { flexShrink: 1, textAlign: 'right' },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs },
+  ring: { alignSelf: 'center' },
+  streakBody: { flex: 1, gap: SPACING.xxs, justifyContent: 'center' },
+  bars: { flexDirection: 'row', gap: 6 },
+  bar: { flex: 1, height: 16, borderRadius: 5 },
+  records: { gap: SPACING.xs },
+  recordRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 56, borderRadius: RADII.md },
   // Side by side when both labels fit, stacked full width on narrow screens or with large text.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   action: { flexGrow: 1, paddingHorizontal: SPACING.sm },

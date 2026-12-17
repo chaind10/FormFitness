@@ -1,7 +1,6 @@
 import { ATTRIBUTION, type FoodItem } from '@shared/food-model.ts';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Minus, Pencil, Plus, SearchX, Star } from 'lucide-react-native';
+import { ChevronDown, CopyPlus, Minus, Pencil, Plus, SearchX, Star } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -17,6 +16,8 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
 import { useToast } from '@/components/ui/Toast';
 import { ActionSheet } from '@/components/ui/ActionSheet';
+import { foodArtFor } from '@/features/nutrition/art/food-art';
+import { FoodArt } from '@/features/nutrition/components/FoodArt';
 import { formatQuantity } from '@/features/nutrition/components/FoodRow';
 import { MacroSummary, NutrientTable } from '@/features/nutrition/components/NutritionFacts';
 import { MealPickerSheet } from '@/features/nutrition/components/MealPickerSheet';
@@ -61,6 +62,20 @@ function sourceLabel(item: FoodItem): string {
   }
 }
 
+/** Where a food comes from, in a few words for the subtitle. The full credit is shown below. */
+function entryLabel(item: FoodItem): string {
+  switch (item.source) {
+    case 'custom':
+      return 'Your food';
+    case 'recipe':
+      return 'Your recipe';
+    case 'off':
+      return 'Open Food Facts entry';
+    default:
+      return 'USDA database entry';
+  }
+}
+
 function notFoundMessage(status: ResolvedFood['status']): string {
   switch (status) {
     case 'offline':
@@ -91,7 +106,7 @@ export default function FoodDetailScreen() {
   if (resolved.isPending || profile.isPending) {
     return (
       <Screen>
-        <ScreenHeader title="Food" back />
+        <ScreenHeader title="Food" back backLabel="Back" />
         <LoadingState label="Loading food" />
       </Screen>
     );
@@ -114,7 +129,7 @@ export default function FoodDetailScreen() {
 function NotFound({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <Screen>
-      <ScreenHeader title="Food" back />
+      <ScreenHeader title="Food" back backLabel="Back" />
       <EmptyState icon={SearchX} title="Food not found" message={message} actionLabel={onRetry ? 'Try again' : undefined} onAction={onRetry} testID="food-not-found" />
     </Screen>
   );
@@ -211,7 +226,9 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
     const added = await logger.log({ food: snapshot, quantity: portion.quantity, dayKey: day, mealKey: meal, mealLabel, item });
     setBusy(false);
     if (added) {
-      if (router.canGoBack()) router.back();
+      // Logged from a copy just saved: close the database entry it was copied from too, back to where the search began.
+      if (params.from === 'copy' && router.canDismiss()) router.dismiss(2);
+      else if (router.canGoBack()) router.back();
       else router.replace('/nutrition');
     }
   };
@@ -228,14 +245,16 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
               {portion.problem}
             </Text>
           ) : null}
-          <Button label={confirmLabel} icon={Plus} onPress={() => void confirm()} disabled={!portion.ok} loading={busy} testID="confirm-food" />
+          <Button label={confirmLabel} icon={Plus} fullWidth onPress={() => void confirm()} disabled={!portion.ok} loading={busy} testID="confirm-food" />
         </View>
       }
     >
       <ScreenHeader
         title={item.name}
-        subtitle={item.brand ?? null}
+        subtitle={[item.brand, entryLabel(item), request ? null : 'Edit your serving'].filter(Boolean).join(' · ')}
         back
+        backLabel="Back"
+        hero={<FoodArt kind={foodArtFor(item.name)} height={150} radius={RADII.lg} testID="food-art" />}
         right={
           <IconButton
             icon={Star}
@@ -250,26 +269,17 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
       />
 
       <View style={styles.meta}>
-        {item.imageUrl ? (
-          <Image
-            source={{ uri: item.imageUrl }}
-            style={[styles.image, { backgroundColor: colors.elevated }]}
-            contentFit="cover"
-            accessibilityLabel={`Photo of ${item.name}`}
-            transition={150}
-          />
-        ) : null}
-        <View style={styles.metaText}>
+        {item.source === 'custom' || item.source === 'recipe' || incomplete ? (
           <View style={styles.badges}>
             {item.source === 'custom' ? <Badge label="Your food" tone="accent" /> : null}
             {item.source === 'recipe' ? <Badge label="Recipe" tone="progress" /> : null}
             {incomplete ? <Badge label="Values missing" tone="motivation" /> : null}
           </View>
-          <Text variant="meta" color="textTertiary">
-            Source: {sourceLabel(item)}
-            {item.barcode ? ` · Barcode ${item.barcode}` : ''}
-          </Text>
-        </View>
+        ) : null}
+        <Text variant="meta" color="textTertiary">
+          Source: {sourceLabel(item)}
+          {item.barcode ? ` · Barcode ${item.barcode}` : ''}
+        </Text>
       </View>
 
       {notice === 'snapshot' ? (
@@ -302,6 +312,9 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
       ) : null}
 
       <Card style={styles.card}>
+        <Text variant="supporting" color="textSecondary" accessibilityRole="header">
+          Serving size
+        </Text>
         <SegmentedControl
           accessibilityLabel="Log by serving or by amount"
           value={mode}
@@ -399,6 +412,9 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
       </Card>
 
       <Card style={styles.card}>
+        <Text variant="cardTitle" accessibilityRole="header">
+          {view === 'per100' ? `Nutrition per 100 ${item.baseUnit}` : 'Nutrition per serving'}
+        </Text>
         <SegmentedControl
           accessibilityLabel="Show nutrition for"
           value={view}
@@ -429,17 +445,28 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
 
       {editable ? (
         <Button
-          label={item.source === 'recipe' ? 'Edit recipe' : 'Edit food'}
+          label={item.source === 'recipe' ? 'Edit recipe' : 'Edit food details'}
           icon={Pencil}
-          variant="ghost"
-          size="compact"
+          variant="secondary"
+          fullWidth
           onPress={() =>
             router.push(item.source === 'recipe' ? `/recipes/${encodeURIComponent(item.sourceId)}` : { pathname: '/food/custom', params: { id: item.sourceId } })
           }
-          style={styles.center}
           testID="edit-food"
         />
-      ) : null}
+      ) : request ? null : (
+        <Button
+          label="Save as custom food"
+          icon={CopyPlus}
+          variant="secondary"
+          fullWidth
+          accessibilityHint="Opens a copy of this food that you can change"
+          onPress={() =>
+            router.push({ pathname: '/food/custom', params: { copy: item.id, serving: portion.ok ? portion.serving.id : serving.id, meal, day } })
+          }
+          testID="save-as-custom"
+        />
+      )}
 
       <MealPickerSheet visible={mealSheet} onClose={() => setMealSheet(false)} title="Add to which meal?" slots={slots} value={meal} onPick={setChosenMeal} testID="detail-meal-sheet" />
       <ActionSheet
@@ -455,15 +482,12 @@ function FoodDetail({ item, notice, request, params, profile }: DetailProps) {
 
 const styles = StyleSheet.create({
   footer: { gap: SPACING.xs },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginTop: -SPACING.sm },
-  metaText: { flex: 1, gap: SPACING.xs },
+  meta: { gap: SPACING.xs, marginTop: -SPACING.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
-  image: { width: 64, height: 64, borderRadius: RADII.md },
   card: { gap: SPACING.md },
   quantityRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   quantity: { minWidth: 72 },
   amount: { minWidth: 112, flex: 1 },
   flex: { flex: 1 },
   mealButton: { alignSelf: 'flex-start' },
-  center: { alignSelf: 'center' },
 });

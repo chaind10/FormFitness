@@ -1,84 +1,147 @@
-import { Info, MessageCircle, Sparkles } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Info } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
-import { Card } from '@/components/ui/Card';
-import { Badge, EmptyState, ErrorState, Skeleton, toneStyle } from '@/components/ui/display';
+import { Button } from '@/components/ui/Button';
+import { ErrorState, Section, Skeleton } from '@/components/ui/display';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { AnswerCard, AskBar, CoachMessage, PromptList, QuestionBubble, WeeklyInsightCard } from '@/features/ai-coach/components/CoachChat';
 import { CoachInsightCard } from '@/features/ai-coach/components/CoachInsightCard';
+import { coachAnswer, greeting, routeQuestion, SUGGESTED_PROMPTS, type CoachAnswer, type CoachContext, type CoachRoute } from '@/features/ai-coach/logic/answers';
 import { TabHeader } from '@/features/app-shell/TabHeader';
 import { useDashboardData } from '@/features/dashboard/useDashboardData';
+import { useSessions } from '@/features/workouts/hooks';
 import { useData } from '@/services/data/DataProvider';
+import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
+import { createId } from '@/utils/ids';
+
+/** Questions kept on screen; older ones scroll away. */
+const MAX_THREAD = 8;
+
+interface ThreadItem {
+  id: string;
+  question: string;
+  answer: CoachAnswer;
+}
 
 export default function CoachScreen() {
   const data = useDashboardData();
+  // Records in a workout analysis are judged against the full history, as on Progress.
+  const history = useSessions();
   const { syncNow } = useData();
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const [refreshing, setRefreshing] = useState(false);
-  const ai = toneStyle('progress', colors);
+  const [thread, setThread] = useState<ThreadItem[]>([]);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const chatY = useRef(0);
+  const scrollTo = useRef<string | null>(null);
+
+  const p = data.profile.data;
+  const ctx = data.insightContext;
+  const coach: CoachContext | null =
+    p && ctx
+      ? {
+          today: data.today,
+          firstName: p.displayName,
+          isMinor: ctx.isMinor,
+          goal: ctx.goal,
+          hideWeight: ctx.hideWeight,
+          hideCalories: ctx.hideCalories,
+          unitSystem: p.unitSystem,
+          workoutsPerWeek: data.workoutTarget,
+          sessions: history.data ?? data.sessions.data ?? [],
+          recentDays: ctx.recentDays,
+          targets: ctx.targets,
+          latestTrendKg: ctx.latestTrendKg,
+        }
+      : null;
+
+  const ask = (route: CoachRoute, question: string) => {
+    if (!coach) return;
+    haptics.selection();
+    const item: ThreadItem = { id: createId(), question, answer: coachAnswer(route, coach) };
+    scrollTo.current = item.id;
+    setThread((t) => [...t, item].slice(-MAX_THREAD));
+  };
+
+  /** Brings a new question to the top of the screen once it has been laid out. */
+  const onItemLayout = (id: string) => (e: LayoutChangeEvent) => {
+    if (scrollTo.current !== id) return;
+    scrollTo.current = null;
+    scrollRef.current?.scrollTo({ y: Math.max(0, chatY.current + e.nativeEvent.layout.y - SPACING.md), animated: !reduceMotion });
+  };
 
   const refresh = async () => {
     setRefreshing(true);
     try {
       await syncNow();
-      await Promise.all([data.profile.refetch(), data.targets.refetch(), data.sessions.refetch(), data.measurements.refetch()]);
+      await Promise.all([data.profile.refetch(), data.targets.refetch(), data.sessions.refetch(), data.measurements.refetch(), history.refetch()]);
     } finally {
       setRefreshing(false);
     }
   };
 
+  const more = data.insights.slice(1);
+
   return (
-    <Screen insetBottom={false} tabRoot refreshing={refreshing} onRefresh={() => void refresh()} testID="coach-screen">
-      <TabHeader title="Coach" subtitle="Tips worked out from what you log" />
+    <Screen insetBottom={false} tabRoot refreshing={refreshing} onRefresh={() => void refresh()} scrollRef={scrollRef} testID="coach-screen">
+      <TabHeader title="Your coach." subtitle="Evidence-informed guidance, personalized." />
 
       {data.profile.isError ? (
-        <ErrorState message="Your coaching tips could not be loaded." onRetry={() => void data.profile.refetch()} />
-      ) : data.loading ? (
+        <ErrorState message="Your coach could not be loaded." onRetry={() => void data.profile.refetch()} />
+      ) : data.loading || !coach ? (
         <View style={styles.stack}>
-          <Skeleton height={150} radius={16} />
-          <Skeleton height={150} radius={16} />
+          <Skeleton height={148} radius={RADII.card} />
+          <Skeleton height={52} radius={RADII.button} />
+          <Skeleton height={220} radius={RADII.card} />
         </View>
-      ) : data.insights.length === 0 ? (
-        <EmptyState
-          icon={Sparkles}
-          tone="progress"
-          title="Nothing to flag right now"
-          message="Keep logging workouts, food and water, and new tips will show up here."
-          compact
-          testID="coach-empty"
-        />
       ) : (
-        <View style={styles.stack} accessibilityRole="list">
-          {data.insights.map((insight) => (
-            <CoachInsightCard key={insight.id} insight={insight} />
-          ))}
-        </View>
-      )}
+        <>
+          <WeeklyInsightCard insight={data.insights[0] ?? null} />
+          <Button label="Analyze my workout" fullWidth onPress={() => ask('workout', 'Analyze my workout')} testID="analyze-workout" />
 
-      <Card variant="outline" style={styles.chat} testID="coach-chat-unavailable">
-        <View style={styles.chatHeader}>
-          <View style={[styles.icon, { backgroundColor: ai.background }]}>
-            <MessageCircle size={18} color={ai.icon} />
+          <View
+            style={styles.chat}
+            onLayout={(e) => {
+              chatY.current = e.nativeEvent.layout.y;
+            }}
+            testID="coach-chat"
+          >
+            <Text variant="section" accessibilityRole="header">
+              Ask anything
+            </Text>
+            <CoachMessage text={greeting(p?.displayName ?? null)} />
+            {thread.map((item) => (
+              <View key={item.id} style={styles.exchange} onLayout={onItemLayout(item.id)}>
+                <QuestionBubble text={item.question} />
+                <AnswerCard answer={item.answer} />
+              </View>
+            ))}
+            <PromptList prompts={SUGGESTED_PROMPTS} onPick={(topic, label) => ask(topic, label)} />
+            <AskBar onAsk={(text) => ask(routeQuestion(text), text)} />
           </View>
-          <Text variant="cardTitle" style={styles.flex}>
-            Coach chat
-          </Text>
-          <Badge label="Coming later" tone="neutral" />
-        </View>
-        <Text variant="body" color="textSecondary">
-          Chat isn’t connected yet. When it is, you’ll be able to ask questions about your training and food here. Nothing you log is sent anywhere for this today.
-        </Text>
-      </Card>
 
-      <View style={styles.note} accessible>
-        <Info size={16} color={colors.textTertiary} />
-        <Text variant="supporting" color="textTertiary" style={styles.flex}>
-          Tips are general guidance worked out on your device, not medical advice. For pain, injury, illness, pregnancy or concerns about eating, talk to a qualified professional.
-        </Text>
-      </View>
+          <View style={styles.note} accessible testID="coach-disclaimer">
+            <Info size={16} color={colors.textTertiary} />
+            <Text variant="supporting" color="textTertiary" style={styles.flex}>
+              Recommendations include research references and limitations. Not medical advice.
+            </Text>
+          </View>
+
+          {more.length > 0 ? (
+            <Section title="More tips for you" testID="coach-more-tips">
+              <View style={styles.stack} accessibilityRole="list">
+                {more.map((insight) => (
+                  <CoachInsightCard key={insight.id} insight={insight} />
+                ))}
+              </View>
+            </Section>
+          ) : null}
+        </>
+      )}
     </Screen>
   );
 }
@@ -86,8 +149,7 @@ export default function CoachScreen() {
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   chat: { gap: SPACING.sm },
-  chatHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  icon: { width: 32, height: 32, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
+  exchange: { gap: SPACING.sm },
   note: { flexDirection: 'row', gap: SPACING.xs, alignItems: 'flex-start' },
   flex: { flex: 1 },
 });

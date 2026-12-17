@@ -1,9 +1,12 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { CloudOff, TriangleAlert } from 'lucide-react-native';
+import { CloudOff, TriangleAlert, UserRound, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Avatar } from '@/components/ui/display';
+import { Wordmark } from '@/components/brand/Wordmark';
+import { initialsOf } from '@/components/ui/display';
+import { IconButton } from '@/components/ui/IconButton';
 import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAvatarUrl } from '@/features/profile/avatar';
@@ -17,14 +20,31 @@ export interface TabHeaderProps {
   subtitle?: string | null;
   /** Extra actions shown before the profile button. */
   actions?: ReactNode;
+  /** False on the Profile screen itself. */
+  profileButton?: boolean;
+  /** Shows a close button where the profile button sits, for Profile, which that button opens. */
+  onClose?: () => void;
+  closeLabel?: string;
 }
 
-/** Header for the five tab roots: title on the left, profile (and sync state) on the right. */
-export function TabHeader({ title, subtitle, actions }: TabHeaderProps) {
+/**
+ * Header for the tab roots and Profile: the "form." wordmark with the profile button (and sync
+ * state) on one line, then the screen title and a supporting line.
+ */
+export function TabHeader({ title, subtitle, actions, profileButton = true, onClose, closeLabel = 'Close' }: TabHeaderProps) {
   return (
-    <View style={styles.row}>
+    <View style={styles.root}>
+      <View style={styles.bar}>
+        <Wordmark />
+        <View style={styles.actions}>
+          {actions}
+          <SyncIndicator />
+          {profileButton ? <ProfileButton /> : null}
+          {onClose ? <IconButton icon={X} accessibilityLabel={closeLabel} onPress={onClose} iconSize={24} testID="header-close" /> : null}
+        </View>
+      </View>
       <View style={styles.text}>
-        <Text variant="title" numberOfLines={2}>
+        <Text variant="title" numberOfLines={2} accessibilityRole="header">
           {title}
         </Text>
         {subtitle ? (
@@ -32,11 +52,6 @@ export function TabHeader({ title, subtitle, actions }: TabHeaderProps) {
             {subtitle}
           </Text>
         ) : null}
-      </View>
-      <View style={styles.actions}>
-        {actions}
-        <SyncIndicator />
-        <ProfileButton />
       </View>
     </View>
   );
@@ -68,12 +83,14 @@ function SyncIndicator() {
   );
 }
 
+/** The person's photo, or their initials, as in the designs; opens Profile. */
 function ProfileButton() {
+  const { colors } = useTheme();
   const profile = useProfile();
   const auth = useAuth();
   const avatar = useAvatarUrl(profile.data?.avatarPath);
   const email = auth.status === 'signed-in' ? auth.user.email : null;
-  const name = profile.data?.displayName ?? email ?? null;
+  const initials = initialsOf(profile.data?.displayName ?? email ?? null);
   return (
     <Pressable
       accessibilityRole="button"
@@ -83,15 +100,25 @@ function ProfileButton() {
       style={styles.avatar}
       testID="open-profile"
     >
-      <Avatar name={name} uri={avatar.data ?? null} size={40} />
+      {avatar.data ? (
+        <Image source={{ uri: avatar.data }} style={styles.photo} contentFit="cover" transition={150} />
+      ) : initials ? (
+        <Text variant="supportingStrong" weight="bold" color="textSecondary" maxFontSizeMultiplier={1.2}>
+          {initials}
+        </Text>
+      ) : (
+        <UserRound size={22} color={colors.textSecondary} strokeWidth={2} />
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
-  text: { flex: 1, gap: 2 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  root: { gap: SPACING.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  text: { gap: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs, marginRight: -SPACING.xs },
   sync: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: 32, height: 32, borderRadius: 16 },
 });

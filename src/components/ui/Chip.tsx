@@ -29,7 +29,8 @@ export function Chip({ label, selected = false, onPress, icon: Icon, disabled = 
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={role === 'button' ? { disabled } : { checked: selected, disabled }}
+      aria-checked={role === 'button' ? undefined : selected}
+      aria-disabled={disabled}
       disabled={disabled}
       pressedOverlay={!selected}
       pressedScale={0.97}

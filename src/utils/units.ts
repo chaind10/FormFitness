@@ -103,6 +103,20 @@ export function formatNumber(value: number, decimals = 0, locale?: string): stri
   return numberFormatter(decimals, locale).format(roundTo(value, decimals));
 }
 
+const fixedFormatterCache = new Map<string, Intl.NumberFormat>();
+/** Like formatNumber, but always shows the decimals: 76 → "76.0". For headline values that change by tenths. */
+export function formatFixed(value: number, decimals = 1, locale?: string): string {
+  if (!Number.isFinite(value)) return '—';
+  const digits = Math.min(Math.max(Math.floor(decimals), 0), 6);
+  const key = `${locale ?? 'default'}|${digits}`;
+  let f = fixedFormatterCache.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+    fixedFormatterCache.set(key, f);
+  }
+  return f.format(roundTo(value, digits));
+}
+
 export function formatWeight(kg: number | null | undefined, system: UnitSystem, decimals = 1): string {
   if (kg === null || kg === undefined || !Number.isFinite(kg)) return '—';
   return `${formatNumber(weightFromKg(kg, system), decimals)} ${weightUnitLabel(system)}`;

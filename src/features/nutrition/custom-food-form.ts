@@ -3,6 +3,7 @@
  * text is converted and validated with the same schema the repository uses, so the rules live in
  * one place.
  */
+import type { FoodItem } from '@shared/food-model.ts';
 import { z } from 'zod';
 
 import { CustomFoodSchema } from '@/features/nutrition/schemas';
@@ -125,6 +126,39 @@ export function customFoodFormFrom(record: CustomFoodRecord | null, barcode?: st
     barcode: record.barcode ?? '',
     baseUnit: record.baseUnit,
     servingLabel: label,
+    servingAmount: show(amount),
+    energyUnit: 'kcal',
+    energyKcal: show(per(n.energy_kcal), 0),
+    proteinG: show(per(n.protein_g)),
+    carbsG: show(per(n.carbs_g)),
+    fatG: show(per(n.fat_g)),
+    fiberG: show(per(n.fiber_g)),
+    sugarsG: show(per(n.sugars_g)),
+    saturatedFatG: show(per(n.saturated_fat_g)),
+    sodiumMg: show(per(n.sodium_mg), 0),
+  };
+}
+
+const BARCODE_RE = /^\d{6,14}$/;
+
+/**
+ * Form values copied from a database food ("Save as custom food"), per the chosen serving, so the
+ * person can adjust a food the database has slightly wrong. Text is cut to the form's limits.
+ */
+export function customFoodFormFromItem(item: FoodItem, servingId?: string | null): CustomFoodForm {
+  const serving = item.servings.find((s) => s.id === servingId) ?? item.servings.find((s) => s.id === item.defaultServingId) ?? item.servings[0];
+  const amount = serving && Number.isFinite(serving.amount) && serving.amount > 0 ? serving.amount : 100;
+  const per = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? undefined : (v * amount) / 100);
+  const n = item.nutrientsPer100;
+  const suffix = ` (${round(amount, 1)} ${item.baseUnit})`;
+  const rawLabel = serving?.label ?? `${round(amount, 1)} ${item.baseUnit}`;
+  const label = rawLabel.endsWith(suffix) ? rawLabel.slice(0, -suffix.length) : rawLabel;
+  return {
+    name: item.name.trim().slice(0, 120),
+    brand: (item.brand ?? '').trim().slice(0, 80),
+    barcode: item.barcode && BARCODE_RE.test(item.barcode) ? item.barcode : '',
+    baseUnit: item.baseUnit,
+    servingLabel: label.trim().slice(0, 60),
     servingAmount: show(amount),
     energyUnit: 'kcal',
     energyKcal: show(per(n.energy_kcal), 0),

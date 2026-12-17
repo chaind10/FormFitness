@@ -3,11 +3,23 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/components/ui/PressableScale';
 import { useTheme } from '@/theme/ThemeProvider';
-import { RADII, SPACING } from '@/theme/tokens';
+import { RADII, SPACING, type ThemeColors } from '@/theme/tokens';
+
+/** Series colours a card can be tinted with. */
+export type CardTone = 'accent' | 'hydration' | 'progress' | 'motivation';
+
+const TINTS: Record<CardTone, keyof ThemeColors> = {
+  accent: 'accentSurface',
+  hydration: 'hydrationSurface',
+  progress: 'progressSurface',
+  motivation: 'motivationSurface',
+};
 
 export interface CardProps {
   children: ReactNode;
   variant?: 'surface' | 'elevated' | 'outline';
+  /** Tints the card with a series colour (overrides the variant's fill). */
+  tone?: CardTone;
   onPress?: () => void;
   onLongPress?: () => void;
   accessibilityLabel?: string;
@@ -20,6 +32,7 @@ export interface CardProps {
 export function Card({
   children,
   variant = 'surface',
+  tone,
   onPress,
   onLongPress,
   accessibilityLabel,
@@ -32,11 +45,13 @@ export function Card({
   const containerStyle: StyleProp<ViewStyle> = [
     styles.base,
     padded ? styles.padded : null,
-    {
-      backgroundColor: variant === 'elevated' ? colors.elevated : variant === 'outline' ? 'transparent' : colors.surface,
-      borderColor: colors.border,
-      borderWidth: variant === 'outline' || (scheme === 'light' && variant === 'surface') ? StyleSheet.hairlineWidth * 2 : 0,
-    },
+    tone
+      ? { backgroundColor: colors[TINTS[tone]] }
+      : {
+          backgroundColor: variant === 'elevated' ? colors.elevated : variant === 'outline' ? 'transparent' : colors.surface,
+          borderColor: colors.border,
+          borderWidth: variant === 'outline' || (scheme === 'light' && variant === 'surface') ? StyleSheet.hairlineWidth * 2 : 0,
+        },
     style,
   ];
 

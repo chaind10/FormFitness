@@ -1,7 +1,7 @@
 import { ATTRIBUTION, type FoodItem } from '@shared/food-model.ts';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChefHat, ChevronDown, History, PencilLine, RefreshCw, ScanBarcode, Search, SearchX, Star } from 'lucide-react-native';
+import { ChefHat, History, PencilLine, Plus, RefreshCw, Search, SearchX, Star } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +31,7 @@ import { ALLERGEN_LABELS } from '@/features/profile/labels';
 import { DEFAULT_MEAL_SLOTS } from '@/features/profile/types';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { SPACING } from '@/theme/tokens';
-import { relativeDayLabel, toDayKey } from '@/utils/dates';
+import { formatDayMedium, relativeDayLabel, toDayKey } from '@/utils/dates';
 
 type Tab = 'recent' | 'favorites' | 'mine' | 'recipes';
 
@@ -220,6 +220,7 @@ export default function FoodSearchScreen() {
   };
 
   const scanParams = request ? { pick: request.id, from: 'search' } : { meal, day };
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/nutrition'));
   const mealLabel = mealName(slots, meal);
   const dayLabel = relativeDayLabel(day, today);
 
@@ -294,34 +295,20 @@ export default function FoodSearchScreen() {
   return (
     <Screen scroll={false} testID="food-search">
       <ScreenHeader
-        title={request ? request.title : 'Add food'}
+        title={request ? request.title : 'Add food.'}
+        subtitle={request ? null : `${mealLabel} · ${formatDayMedium(day)}`}
+        onSubtitlePress={request ? undefined : () => setMealSheet(true)}
+        subtitleAccessibilityLabel={`Adding to ${mealLabel}, ${dayLabel}. Change meal`}
         back
-        right={
-          <Button
-            label={request ? 'Cancel' : 'Done'}
-            variant="ghost"
-            size="compact"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/nutrition'))}
-            testID="search-done"
-          />
-        }
+        backLabel="Back"
+        onBack={close}
+        right={request ? <Button label="Cancel" variant="ghost" size="compact" onPress={close} testID="search-done" /> : null}
+        testID="search-header"
       />
-      {request ? null : (
-        <Button
-          label={`${mealLabel} · ${dayLabel}`}
-          trailingIcon={ChevronDown}
-          variant="outline"
-          size="compact"
-          accessibilityLabel={`Adding to ${mealLabel}, ${dayLabel}. Change meal`}
-          onPress={() => setMealSheet(true)}
-          style={styles.mealButton}
-          testID="search-meal"
-        />
-      )}
       <TextField
         label="Search foods"
         hideLabel
-        placeholder="Search foods and brands"
+        placeholder="Search foods or brands"
         leftIcon={Search}
         value={query}
         onChangeText={setQuery}
@@ -334,14 +321,13 @@ export default function FoodSearchScreen() {
       <View style={styles.actions}>
         <Button
           label="Scan barcode"
-          icon={ScanBarcode}
-          variant="secondary"
-          size="compact"
+          variant="tonal"
+          tone="accent"
           onPress={() => router.push({ pathname: '/food/scan', params: scanParams })}
           style={styles.flex}
           testID="open-scan"
         />
-        <Button label="Create food" icon={PencilLine} variant="outline" size="compact" onPress={() => router.push('/food/custom')} style={styles.flex} testID="create-food" />
+        <Button label="Create food" variant="tonal" tone="hydration" onPress={() => router.push('/food/custom')} style={styles.flex} testID="create-food" />
       </View>
 
       {searching ? null : (
@@ -378,9 +364,14 @@ export default function FoodSearchScreen() {
           initialNumToRender={12}
           windowSize={9}
           ListFooterComponent={
-            !searching && tab === 'recipes' ? (
-              <Button label="Manage recipes" icon={ChefHat} variant="ghost" size="compact" onPress={() => router.push('/recipes')} style={styles.center} testID="manage-recipes" />
-            ) : undefined
+            searching ? undefined : (
+              <View style={styles.footer}>
+                {tab === 'recipes' ? (
+                  <Button label="Manage recipes" icon={ChefHat} variant="ghost" size="compact" onPress={() => router.push('/recipes')} style={styles.center} testID="manage-recipes" />
+                ) : null}
+                {request ? null : <Button label="Create recipe" icon={Plus} fullWidth onPress={() => router.push('/recipes/new')} testID="create-recipe" />}
+              </View>
+            )
           }
           testID="food-results"
         />
@@ -433,8 +424,8 @@ function TabEmpty({ tab }: { tab: Tab }) {
 }
 
 const styles = StyleSheet.create({
-  mealButton: { alignSelf: 'flex-start', marginTop: -SPACING.md },
   actions: { flexDirection: 'row', gap: SPACING.sm, marginTop: -SPACING.sm },
+  footer: { gap: SPACING.sm, paddingTop: SPACING.sm },
   flex: { flex: 1 },
   chipRow: { flexGrow: 0, marginTop: -SPACING.sm },
   chips: { gap: SPACING.xs, paddingRight: SPACING.md },

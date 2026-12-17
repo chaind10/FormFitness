@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/Toast';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '@/features/exercises/types';
 import { useProfile } from '@/features/profile/hooks';
 import type { Profile } from '@/features/profile/types';
-import { groupMuscleSets, sessionDayKey } from '@/features/progress/logic/progress';
+import { sessionDayKey } from '@/features/progress/logic/progress';
 import { describeSet, formatRecordValue, formatVolumeKg } from '@/features/workouts/format';
 import { useRemoveSession, useSaveRoutine, useSession, useSessionsBefore, useUpdateSessionDetails } from '@/features/workouts/hooks';
 import { detectPersonalRecords, RECORD_LABELS, summarizeSession } from '@/features/workouts/logic/performance';
@@ -66,9 +66,9 @@ function WorkoutDetail({ session, profile, justFinished }: { session: WorkoutSes
   const summary = useMemo(() => summarizeSession(session), [session]);
   const records = useMemo(() => (before.data ? detectPersonalRecords(session, bestsByExercise(before.data, session.id)) : []), [before.data, session]);
   const groups = useMemo(() => {
-    const g = groupMuscleSets(summary.muscleSets);
+    const g = summary.groupSets;
     return (Object.keys(g) as MuscleGroup[]).filter((k) => g[k] > 0).sort((a, b) => g[b] - g[a]).map((k) => ({ key: k, sets: g[k] }));
-  }, [summary.muscleSets]);
+  }, [summary.groupSets]);
   const firstTimers = before.data ? session.exercises.filter((e) => !e.skipped && !before.data.some((s) => s.exercises.some((x) => x.exerciseId === e.exerciseId))) : [];
 
   const started = new Date(session.startedAt);

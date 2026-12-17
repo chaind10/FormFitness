@@ -19,7 +19,7 @@ export function createWorkoutsRepository(ctx: RepoContext) {
       id: existing?.id ?? ctx.createId(),
       name: valid.name,
       notes: valid.notes?.trim() ? valid.notes.trim() : null,
-      scheduledWeekdays: [...new Set(draft.scheduledWeekdays)].sort(),
+      scheduledWeekdays: [...new Set(draft.scheduledWeekdays)].sort((a, b) => a - b),
       position,
       archivedAt: existing?.archivedAt ?? null,
       // Deep copy so later edits to the draft never leak into the saved template.
@@ -97,6 +97,47 @@ export function createWorkoutsRepository(ctx: RepoContext) {
             updatedAt: nextUpdatedAt(existing.updatedAt, ctx.now()),
           });
         }
+      });
+    },
+
+    /**
+     * Puts a weekly plan in place in one step. Each day reuses the routine of the same name if
+     * there is one (keeping the person's edits) or is created from its draft, and is scheduled on
+     * its days; every other routine comes off the schedule. Nothing is deleted.
+     */
+    async applySchedule(days: readonly RoutineDraft[]): Promise<Routine[]> {
+      // Validate every day before anything is written.
+      for (const day of days) validate(RoutineDraftSchema, day);
+      return ctx.db.transaction(async (tx) => {
+        const existing = await listRecords(tx, routinesTable, ctx.userId, { where: 'archived_at IS NULL', orderBy: 'position ASC, updated_at DESC' });
+        const byName = new Map<string, Routine>();
+        for (const r of existing) {
+          const key = r.name.trim().toLowerCase();
+          if (!byName.has(key)) byName.set(key, r);
+        }
+        const last = await tx.get<{ p: number | null }>('SELECT MAX(position) AS p FROM routines WHERE user_id = ? AND deleted_at IS NULL', [ctx.userId]);
+        let position = last?.p ?? -1;
+        const used = new Set<string>();
+        const result: Routine[] = [];
+        for (const day of days) {
+          const weekdays = [...new Set(day.scheduledWeekdays)].sort((a, b) => a - b);
+          const match = byName.get(day.name.trim().toLowerCase());
+          let record: Routine;
+          if (match && !used.has(match.id)) {
+            record = { ...match, scheduledWeekdays: weekdays, updatedAt: nextUpdatedAt(match.updatedAt, ctx.now()) };
+          } else {
+            position = Math.min(10_000, position + 1);
+            record = await saveRoutineRecord({ ...day, scheduledWeekdays: weekdays }, null, position);
+          }
+          used.add(record.id);
+          await writeRecord(tx, routinesTable, ctx.userId, record);
+          result.push(record);
+        }
+        for (const r of existing) {
+          if (used.has(r.id) || r.scheduledWeekdays.length === 0) continue;
+          await writeRecord(tx, routinesTable, ctx.userId, { ...r, scheduledWeekdays: [], updatedAt: nextUpdatedAt(r.updatedAt, ctx.now()) });
+        }
+        return result;
       });
     },
 

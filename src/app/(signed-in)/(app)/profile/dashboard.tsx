@@ -71,7 +71,7 @@ function WidgetRow({ setting, handle, onToggle }: { setting: DashboardWidgetSett
         accessibilityRole="switch"
         accessibilityLabel={info.title}
         accessibilityHint={info.description}
-        accessibilityState={{ checked: setting.enabled }}
+        aria-checked={setting.enabled}
         pressedScale={1}
         onPress={() => {
           haptics.selection();

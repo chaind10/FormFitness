@@ -37,7 +37,9 @@ private ships inside the app.
   direction-override characters.
 - **Links** (`utils/href.ts`). Only known in-app routes are followed. Food and exercise ids from links
   are validated, so a forged link shows "not found" and never reveals errors.
-- **Images.** Food images load only over HTTPS from the Open Food Facts image hosts. Exercise media
+- **Images.** The app loads no outside food images: foods are drawn, and the web build's
+  `img-src` allows only the app itself and the API. Open Food Facts image links are still checked
+  (HTTPS on its own image hosts only) and stored, ready for photos later. Exercise media
   loads only if it is HTTPS and has been reviewed (`features/exercises/logic/media.ts`). Avatars are
   in a private bucket and shown through short-lived signed URLs.
 - **Errors.** `friendlyError` shows only messages written for people; everything else is replaced by

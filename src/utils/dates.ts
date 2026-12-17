@@ -134,6 +134,11 @@ export function formatDayLong(key: DayKey, locale?: string): string {
   );
 }
 
+/** "Wednesday, Dec 16". */
+export function formatDayMedium(key: DayKey, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'short', day: 'numeric' }).format(dayKeyToDate(key));
+}
+
 export function formatDayShort(key: DayKey, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(dayKeyToDate(key));
 }

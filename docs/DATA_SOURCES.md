@@ -26,7 +26,7 @@ marked incomplete in the app.
 - **Normalisation** (`normalize-off.ts`): nutriments are mapped and converted from grams, barcodes
   are validated with their GTIN check digit (`gtin.ts`), text is cleaned and length-capped, and
   image URLs are kept only if they are HTTPS on `images.openfoodfacts.org` or
-  `static.openfoodfacts.org`.
+  `static.openfoodfacts.org`. The app doesn't show them today: foods are drawn.
 - **Share-alike:** results are cached in `food_cache`, which is never published. If you ever export
   or share a substantial part of it, ODbL requires releasing that data under the ODbL as well.
 - **Quality:** Open Food Facts is crowd-sourced. Products with missing energy values are flagged as

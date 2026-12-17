@@ -54,7 +54,8 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, selected }}
+      aria-disabled={disabled}
+      aria-selected={selected}
       disabled={disabled}
       hitSlop={slop}
       pressedScale={0.94}

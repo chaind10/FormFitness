@@ -20,34 +20,37 @@ function describe(day: ConsistencyDay): string {
 }
 
 /**
- * Seven-day consistency strip. Completed days are filled, planned days are outlined and rest days
- * are quiet. A missed plan is never shown as a failure.
+ * Seven-day consistency strip, as in the designs: a box per day under its initial. Finished days
+ * show a check mark, today is highlighted, planned days still ahead have a dashed outline and other
+ * days are quiet. A missed plan is never shown as a failure.
  */
 export function WeekCalendar({ days, onPressDay, testID }: WeekCalendarProps) {
-  const { colors, scheme } = useTheme();
-  const doneFill = scheme === 'dark' ? colors.accent : colors.accentText;
-  const doneIcon = scheme === 'dark' ? colors.onAccent : '#FFFFFF';
+  const { colors } = useTheme();
 
   return (
     <View style={styles.row} testID={testID} accessibilityRole="list">
       {days.map((day) => {
         const dateNumber = dayKeyToDate(day.dayKey).getDate();
-        const circle = (
+        const box = (
           <View
             style={[
-              styles.circle,
-              day.completed
-                ? { backgroundColor: doneFill }
-                : day.planned
-                  ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderStrong }
-                  : { backgroundColor: colors.elevated },
-              day.isToday && !day.completed ? { borderWidth: 2, borderStyle: 'solid', borderColor: colors.text } : null,
+              styles.box,
+              { backgroundColor: day.completed || day.isToday ? colors.accentMuted : colors.elevated },
+              // Only what is still ahead is outlined: a past plan that didn't happen is never shown as a miss.
+              day.planned && day.isFuture && !day.completed ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderStrong } : null,
+              day.isToday && !day.completed ? { borderWidth: 1.5, borderColor: colors.accentText } : null,
             ]}
           >
             {day.completed ? (
-              <Check size={18} color={doneIcon} strokeWidth={3} />
+              <Check size={16} color={colors.accentText} strokeWidth={3} />
             ) : (
-              <Text variant="supportingStrong" color={day.isToday ? 'text' : day.planned ? 'textSecondary' : 'textTertiary'} tabular maxFontSizeMultiplier={1.2}>
+              <Text
+                variant="supportingStrong"
+                color={day.isToday ? 'accentText' : day.planned && day.isFuture ? 'text' : 'textSecondary'}
+                weight={day.isToday ? 'bold' : undefined}
+                tabular
+                maxFontSizeMultiplier={1.2}
+              >
                 {dateNumber}
               </Text>
             )}
@@ -55,10 +58,10 @@ export function WeekCalendar({ days, onPressDay, testID }: WeekCalendarProps) {
         );
         const content = (
           <>
-            <Text variant="meta" color={day.isToday ? 'text' : 'textSecondary'} weight={day.isToday ? 'bold' : undefined} maxFontSizeMultiplier={1.3}>
+            <Text variant="meta" color={day.isToday ? 'accentText' : 'textSecondary'} weight={day.isToday ? 'bold' : undefined} maxFontSizeMultiplier={1.3}>
               {weekdayInitial(day.weekday)}
             </Text>
-            {circle}
+            {box}
           </>
         );
         return onPressDay ? (
@@ -82,7 +85,7 @@ export function WeekCalendar({ days, onPressDay, testID }: WeekCalendarProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.xxs },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.xs - 2 },
   day: { flex: 1, alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touch },
-  circle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  box: { alignSelf: 'stretch', height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

@@ -7,13 +7,17 @@ import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SIZES, SPACING, type ThemeColors } from '@/theme/tokens';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'destructive' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'destructive' | 'ghost' | 'tonal';
+/** Series colour of a tonal button: a soft fill with text in the same colour. */
+export type ButtonTone = 'accent' | 'hydration' | 'progress' | 'motivation';
 export type ButtonSize = 'regular' | 'compact';
 
 export interface ButtonProps {
   label: string;
   onPress?: () => void;
   variant?: ButtonVariant;
+  /** For `tonal` buttons (default accent). */
+  tone?: ButtonTone;
   size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
@@ -36,8 +40,19 @@ interface VariantStyle {
   icon: string;
 }
 
-function variantStyle(variant: ButtonVariant, colors: ThemeColors, scheme: 'dark' | 'light'): VariantStyle {
+const TONAL: Record<ButtonTone, { fill: keyof ThemeColors; text: TextColor }> = {
+  accent: { fill: 'accentMuted', text: 'accentText' },
+  hydration: { fill: 'hydrationMuted', text: 'hydrationText' },
+  progress: { fill: 'progressMuted', text: 'progressText' },
+  motivation: { fill: 'motivationMuted', text: 'motivationText' },
+};
+
+function variantStyle(variant: ButtonVariant, colors: ThemeColors, scheme: 'dark' | 'light', tone: ButtonTone): VariantStyle {
   switch (variant) {
+    case 'tonal': {
+      const t = TONAL[tone];
+      return { background: colors[t.fill], border: null, text: t.text, icon: colors[t.text] };
+    }
     case 'primary':
       return {
         background: colors.accent,
@@ -64,6 +79,7 @@ export function Button({
   label,
   onPress,
   variant = 'primary',
+  tone = 'accent',
   size = 'regular',
   disabled = false,
   loading = false,
@@ -76,7 +92,7 @@ export function Button({
   style,
 }: ButtonProps) {
   const { colors, scheme } = useTheme();
-  const v = variantStyle(variant, colors, scheme);
+  const v = variantStyle(variant, colors, scheme, tone);
   const inactive = disabled || loading;
   const compact = size === 'compact';
 
@@ -86,7 +102,8 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inactive, busy: loading }}
+      aria-disabled={inactive}
+      aria-busy={loading}
       disabled={inactive}
       hitSlop={compact ? 4 : undefined}
       pressedOverlay={variant !== 'ghost'}

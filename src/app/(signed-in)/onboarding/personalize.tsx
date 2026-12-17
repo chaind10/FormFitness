@@ -67,7 +67,8 @@ function PersonalizeForm({ profile, latestWeightKg }: { profile: Profile; latest
   return (
     <OnboardingFrame
       step={2}
-      title="Make it yours"
+      title="Make it"
+      titleAccent="yours."
       subtitle="Everything here is optional. The more you share, the better your starting estimates."
       testID="onboarding-personalize"
       footer={

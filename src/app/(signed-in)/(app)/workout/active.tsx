@@ -5,10 +5,14 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Check,
-  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Dumbbell,
+  Ellipsis,
+  Focus,
   Info,
   Link2,
+  List,
   ListOrdered,
   Plus,
   SkipForward,
@@ -25,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetAction } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
 import { useDialog } from '@/components/ui/Dialog';
-import { Divider, EmptyState, ListRow, LoadingState } from '@/components/ui/display';
+import { Badge, Divider, EmptyState, ListRow, LoadingState } from '@/components/ui/display';
 import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ReorderableList } from '@/components/ui/ReorderableList';
@@ -33,18 +37,21 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
+import { ExerciseDemoCard } from '@/features/exercises/components/ExerciseDemoCard';
 import { useExercises } from '@/features/exercises/hooks';
 import { findAlternatives } from '@/features/exercises/logic/library';
 import { openExercisePicker } from '@/features/exercises/picker';
-import { toExerciseSnapshot } from '@/features/exercises/types';
+import { MUSCLE_LABELS, toExerciseSnapshot } from '@/features/exercises/types';
 import { useProfile } from '@/features/profile/hooks';
 import type { Profile } from '@/features/profile/types';
 import { useActiveWorkout, useActiveWorkoutActions, useActiveWorkoutSnapshot } from '@/features/workouts/active/ActiveWorkoutProvider';
 import { ActiveExerciseCard, type ActiveExerciseCallbacks } from '@/features/workouts/active/components/ActiveExerciseCard';
 import { FinishSheet } from '@/features/workouts/active/components/FinishSheet';
+import { RestTimerCard } from '@/features/workouts/active/components/RestTimerCard';
 import { RestTimerPanel } from '@/features/workouts/active/components/RestTimerPanel';
 import { SetOptionsSheet } from '@/features/workouts/active/components/SetOptionsSheet';
-import { completedSetCount, elapsedSeconds, nextInSuperset, restSecondsFor, totalSetCount, upNextIndex } from '@/features/workouts/active/selectors';
+import { positionLabel, setKindPatch, upNextList } from '@/features/workouts/active/focus';
+import { completedSetCount, elapsedSeconds, nextInSuperset, nextUpLabel, restSecondsFor, totalSetCount, upNextIndex } from '@/features/workouts/active/selectors';
 import { applyProgression, completeWithSuggestion } from '@/features/workouts/active/suggestions';
 import { targetLabels } from '@/features/workouts/components/RoutineExerciseEditor';
 import {
@@ -68,13 +75,21 @@ import { isLinkedWithNext, supersetLetter } from '@/features/workouts/logic/supe
 import type { WorkoutSession } from '@/features/workouts/types';
 import { useNow } from '@/hooks/useNow';
 import { haptics } from '@/services/haptics';
+import { getDevicePref, setDevicePref } from '@/services/storage/device-prefs';
 import { useTheme } from '@/theme/ThemeProvider';
-import { RADII, SPACING } from '@/theme/tokens';
+import { RADII, SIZES, SPACING } from '@/theme/tokens';
 import { createId } from '@/utils/ids';
 import { formatDuration } from '@/utils/units';
 import { friendlyError } from '@/utils/errors';
 
 const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+
+/**
+ * "focus": one exercise at a time with the rest timer, its demo and "Up next", as in the designs.
+ * "list": every exercise on one screen. The choice is remembered on this device.
+ */
+type WorkoutView = 'focus' | 'list';
+const VIEW_PREF = 'workout.view';
 
 export default function ActiveWorkoutScreen() {
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
@@ -120,6 +135,7 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
   const snapshot = useActiveWorkoutSnapshot();
   const focusIndex = useActiveWorkout((s) => s.focusIndex);
   const canUndo = useActiveWorkout((s) => s.undo.length > 0);
+  const resting = useActiveWorkout((s) => s.rest.timer.status !== 'idle');
   const exercises = useExercises();
   const toast = useToast();
   const dialog = useDialog();
@@ -129,6 +145,20 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const positions = useRef(new Map<string, number>());
   const system = profile.unitSystem;
+  const [view, setView] = useState<WorkoutView>(() => (getDevicePref(VIEW_PREF) === 'list' ? 'list' : 'focus'));
+  // Focused view: whether the rest timer card at the top has been scrolled out of sight.
+  const [timerHidden, setTimerHidden] = useState(false);
+  const timerBottom = useRef(Number.POSITIVE_INFINITY);
+  // Read by focusOn, which is memoised; kept in step by changeView.
+  const viewRef = useRef(view);
+  const changeView = (next: WorkoutView) => {
+    haptics.selection();
+    viewRef.current = next;
+    setView(next);
+    setTimerHidden(false);
+    setDevicePref(VIEW_PREF, next);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
 
   const run = useCallback(
     (label: string | null, op: (s: WorkoutSession, nowIso: string) => WorkoutSession) => {
@@ -145,6 +175,11 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
   const focusOn = useCallback(
     (index: number) => {
       actions.setFocus(index);
+      // The focused view swaps the exercise in place, so it starts again from the top.
+      if (viewRef.current === 'focus') {
+        scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+        return;
+      }
       const current = snapshot().session;
       const id = current?.exercises[index]?.id;
       const y = id ? positions.current.get(id) : undefined;
@@ -172,6 +207,9 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
       },
       onUnskip: (exerciseId) => {
         run('Unskip exercise', (s, now) => setExerciseSkipped(s, exerciseId, false, now));
+      },
+      onCycleType: (exerciseId, set, next) => {
+        if (run('Change set type', (s, now) => updateSet(s, exerciseId, set.id, setKindPatch(next, set), now))) haptics.selection();
       },
       onToggleSet: (exerciseId, set, suggestion) => {
         if (set.completedAt !== null) {
@@ -363,25 +401,54 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
   const done = completedSetCount(session);
   const total = totalSetCount(session);
 
+  const count = session.exercises.length;
+  const index = count === 0 ? 0 : Math.min(Math.max(focusIndex, 0), count - 1);
+  const current = session.exercises[index] ?? null;
+  const catalogEntry = current ? (exercises.data?.find((e) => e.id === current.exerciseId) ?? null) : null;
+  const upNext = view === 'focus' ? upNextList(session, index) : [];
+  const muscles = current ? [...current.snapshot.primaryMuscles, ...current.snapshot.secondaryMuscles].slice(0, 4).map((m) => MUSCLE_LABELS[m]) : [];
+
+  const header = (
+    <View style={[styles.header, { paddingTop: insets.top + SPACING.xs }, view === 'list' ? { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth } : null]}>
+      <IconButton icon={ChevronLeft} accessibilityLabel="Minimize workout" accessibilityHint="The workout keeps running" onPress={close} iconSize={26} testID="minimize-workout" />
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`${session.name}. Rename`}
+        onPress={() => setSheet({ kind: 'rename', text: session.name })}
+        style={styles.title}
+        pressedScale={1}
+      >
+        <Text variant="cardTitle" numberOfLines={1}>
+          {session.name}
+        </Text>
+        <Elapsed startedAt={session.startedAt} done={done} total={total} />
+      </PressableScale>
+      <IconButton icon={Undo2} accessibilityLabel="Undo last change" disabled={!canUndo} onPress={undo} testID="undo" />
+      <IconButton
+        icon={view === 'focus' ? List : Focus}
+        accessibilityLabel={view === 'focus' ? 'Show all exercises' : 'Show one exercise at a time'}
+        onPress={() => changeView(view === 'focus' ? 'list' : 'focus')}
+        testID="toggle-workout-view"
+      />
+      {view === 'focus' && count > 0 ? (
+        <Text variant="supportingStrong" color="accentText" tabular style={styles.position} accessibilityLabel={`Exercise ${index + 1} of ${count}`} testID="exercise-position">
+          {positionLabel(index, count)}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const workoutActions = (
+    <>
+      <Button label="Add exercises" icon={Plus} variant="outline" onPress={addExercises} style={styles.center} testID="add-exercise" />
+      {count > 1 ? <Button label="Reorder exercises" icon={ListOrdered} variant="ghost" size="compact" onPress={() => setSheet({ kind: 'reorder' })} style={styles.center} /> : null}
+      <Button label="Discard workout" icon={Trash2} variant="ghost" size="compact" onPress={() => void discard()} style={styles.center} testID="discard-inline" />
+    </>
+  );
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]} testID="active-workout">
-      <View style={[styles.header, { paddingTop: insets.top + SPACING.xs, borderBottomColor: colors.border }]}>
-        <IconButton icon={ChevronDown} accessibilityLabel="Minimize workout" accessibilityHint="The workout keeps running" onPress={close} iconSize={26} testID="minimize-workout" />
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={`${session.name}. Rename`}
-          onPress={() => setSheet({ kind: 'rename', text: session.name })}
-          style={styles.title}
-          pressedScale={1}
-        >
-          <Text variant="cardTitle" numberOfLines={1}>
-            {session.name}
-          </Text>
-          <Elapsed startedAt={session.startedAt} done={done} total={total} />
-        </PressableScale>
-        <IconButton icon={Undo2} accessibilityLabel="Undo last change" disabled={!canUndo} onPress={undo} testID="undo" />
-        <Button label="Finish" size="compact" onPress={() => setSheet({ kind: 'finish' })} testID="finish-workout" />
-      </View>
+      {header}
 
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -390,9 +457,84 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
           contentContainerStyle={[styles.content, { paddingBottom: SPACING.xxl }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
+          scrollEventThrottle={32}
+          onScroll={(e) => {
+            const hidden = e.nativeEvent.contentOffset.y > timerBottom.current;
+            if (hidden !== timerHidden) setTimerHidden(hidden);
+          }}
         >
-          {session.exercises.length === 0 ? (
+          {count === 0 ? (
             <EmptyState icon={Dumbbell} title="Add your first exercise" message="Pick from the library, then log your sets as you go." compact />
+          ) : view === 'focus' && current ? (
+            <>
+              <View
+                onLayout={(e) => {
+                  // Hidden once most of the card is above the top edge.
+                  timerBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height * 0.6;
+                }}
+              >
+                <RestTimerCard exercise={current} defaultRestSeconds={profile.defaultRestSeconds} nextName={nextUpLabel(session, current.id)} />
+              </View>
+              <View style={styles.exerciseHead}>
+                <View style={styles.flex}>
+                  {letters.get(current.id) ? <Badge label={`Superset ${letters.get(current.id)}`} tone="progress" style={styles.badge} /> : null}
+                  <Text variant="title" numberOfLines={3} testID="focused-exercise-name">
+                    {current.snapshot.name}
+                  </Text>
+                  {muscles.length > 0 ? (
+                    <Text variant="supportingStrong" color="accentText" numberOfLines={2}>
+                      {muscles.join(' · ')}
+                    </Text>
+                  ) : null}
+                </View>
+                {count > 1 ? (
+                  <>
+                    <IconButton icon={ChevronLeft} accessibilityLabel="Previous exercise" disabled={index === 0} onPress={() => focusOn(index - 1)} testID="prev-exercise" />
+                    <IconButton icon={ChevronRight} accessibilityLabel="Next exercise" disabled={index === count - 1} onPress={() => focusOn(index + 1)} testID="next-exercise" />
+                  </>
+                ) : null}
+                <IconButton icon={Ellipsis} accessibilityLabel={`Options for ${current.snapshot.name}`} onPress={() => setSheet({ kind: 'menu', exerciseId: current.id })} testID={`exercise-options-${current.id}`} />
+              </View>
+              {catalogEntry && !current.skipped ? <ExerciseDemoCard key={catalogEntry.id} exercise={catalogEntry} compact /> : null}
+              <ActiveExerciseCard
+                layout="focus"
+                exercise={current}
+                focused
+                supersetLabel={letters.get(current.id) ?? null}
+                system={system}
+                defaultRestSeconds={profile.defaultRestSeconds}
+                {...callbacks}
+              />
+              {upNext.length > 0 ? (
+                <View style={styles.upNext} testID="up-next">
+                  <View style={styles.upNextHead}>
+                    <Text variant="section">Up next</Text>
+                    <Text variant="supporting" color="textSecondary">
+                      {upNext.length} {upNext.length === 1 ? 'exercise' : 'exercises'} remaining
+                    </Text>
+                  </View>
+                  {upNext.map((item) => (
+                    <PressableScale
+                      key={item.exercise.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.exercise.snapshot.name}, ${item.setsLeft} ${item.setsLeft === 1 ? 'set' : 'sets'} left. Go to this exercise`}
+                      onPress={() => focusOn(item.index)}
+                      style={[styles.upNextRow, { backgroundColor: colors.surface }]}
+                      testID={`up-next-${item.exercise.id}`}
+                    >
+                      <Text variant="body" numberOfLines={1} style={styles.flex}>
+                        {letters.get(item.exercise.id) ? `${letters.get(item.exercise.id)} · ` : ''}
+                        {item.exercise.snapshot.name}
+                      </Text>
+                      <Text variant="supporting" color="textSecondary" tabular>
+                        {item.setsLeft} {item.setsLeft === 1 ? 'set' : 'sets'}
+                      </Text>
+                      <ChevronRight size={16} color={colors.textTertiary} />
+                    </PressableScale>
+                  ))}
+                </View>
+              ) : null}
+            </>
           ) : (
             session.exercises.map((e, i) => (
               <View key={e.id} onLayout={(ev) => positions.current.set(e.id, ev.nativeEvent.layout.y)}>
@@ -407,14 +549,17 @@ function ActiveWorkout({ session, profile, onLeaving }: { session: WorkoutSessio
               </View>
             ))
           )}
-          <Button label="Add exercises" icon={Plus} variant="outline" onPress={addExercises} testID="add-exercise" />
-          {session.exercises.length > 1 ? (
-            <Button label="Reorder exercises" icon={ListOrdered} variant="ghost" size="compact" onPress={() => setSheet({ kind: 'reorder' })} style={styles.center} />
-          ) : null}
-          <Button label="Discard workout" icon={Trash2} variant="ghost" size="compact" onPress={() => void discard()} style={styles.center} testID="discard-inline" />
+          {workoutActions}
         </ScrollView>
         <View style={[styles.dock, { paddingBottom: insets.bottom + SPACING.xs }]}>
-          <RestTimerPanel />
+          {/* The list view shows the rest countdown here while resting; the focused view has it at the top. */}
+          {resting && view === 'list' ? (
+            <RestTimerPanel />
+          ) : resting && timerHidden && count > 0 ? (
+            <RestTimerPanel compact />
+          ) : (
+            <Button label="Finish workout" fullWidth onPress={() => setSheet({ kind: 'finish' })} testID="finish-workout" />
+          )}
         </View>
       </KeyboardAvoidingView>
 
@@ -567,8 +712,13 @@ const styles = StyleSheet.create({
     gap: SPACING.xxs,
     paddingHorizontal: SPACING.sm,
     paddingBottom: SPACING.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  position: { paddingHorizontal: SPACING.xs, minWidth: 64, textAlign: 'right' },
+  exerciseHead: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xxs, marginRight: -SPACING.xs },
+  badge: { alignSelf: 'flex-start', marginBottom: SPACING.xxs },
+  upNext: { gap: SPACING.xs },
+  upNextHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.sm, marginBottom: SPACING.xxs },
+  upNextRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touch, borderRadius: RADII.md, paddingHorizontal: SPACING.md },
   title: { flex: 1, paddingHorizontal: SPACING.xxs, minHeight: 44, justifyContent: 'center' },
   content: { padding: SPACING.md, gap: SPACING.md },
   center: { alignSelf: 'center' },

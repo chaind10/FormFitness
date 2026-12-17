@@ -80,7 +80,8 @@
     "test:e2e": "node scripts/e2e-web.mjs",
     "build:web": "expo export --platform web && node scripts/web-headers.js",
     "gen:catalog-sql": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-catalog-sql.ts",
-    "verify": "npm run typecheck && npm run lint && npm run test"
+    "verify": "npm run typecheck && npm run lint && npm run test",
+    "demos:sheet": "jest --testMatch '<rootDir>/tests/tools/demo-sheet.ts' --coverage=false"
   },
   "private": true
 }

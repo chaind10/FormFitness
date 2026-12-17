@@ -140,7 +140,8 @@ describe('NutritionRings', () => {
   it('shows each amount and target', async () => {
     await renderRings(rings());
     expect(screen.getByText('1,234')).toBeOnTheScreen();
-    expect(screen.getByText('of 2,100 kcal')).toBeOnTheScreen();
+    expect(screen.getByText('of 2,100')).toBeOnTheScreen();
+    expect(screen.getByText('kcal')).toBeOnTheScreen();
     expect(screen.getByText('of 140 g')).toBeOnTheScreen();
   });
 

@@ -13,10 +13,20 @@ import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { friendlyError } from '@/utils/errors';
 
-const SIZE = 88;
-
-/** The profile photo, with options to take, choose or remove one (accounts only). */
-export function AvatarEditor({ profile, userId, name, editable }: { profile: Profile; userId: string; name: string | null; editable: boolean }) {
+/** The profile photo, with options to take, choose or remove one (accounts only). Sits on a card. */
+export function AvatarEditor({
+  profile,
+  userId,
+  name,
+  editable,
+  size = 88,
+}: {
+  profile: Profile;
+  userId: string;
+  name: string | null;
+  editable: boolean;
+  size?: number;
+}) {
   const { colors } = useTheme();
   const toast = useToast();
   const update = useUpdateProfile();
@@ -59,17 +69,19 @@ export function AvatarEditor({ profile, userId, name, editable }: { profile: Pro
     }
   };
 
+  // The camera badge shrinks with the photo but stays easy to see.
+  const badge = Math.max(22, Math.round(size * 0.34));
   const picture = (
-    <View style={styles.wrap}>
-      <Avatar name={name} uri={avatar.data ?? null} size={SIZE} />
+    <View style={{ width: size, height: size }}>
+      <Avatar name={name} uri={avatar.data ?? null} size={size} />
       {busy ? (
-        <View style={[styles.overlay, { backgroundColor: colors.scrim }]}>
+        <View style={[styles.overlay, { backgroundColor: colors.scrim, borderRadius: size / 2 }]}>
           <ActivityIndicator color="#FFFFFF" accessibilityLabel="Updating photo" />
         </View>
       ) : null}
       {editable && !busy ? (
-        <View style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.background }]}>
-          <Camera size={14} color={colors.onAccent} />
+        <View style={[styles.badge, { width: badge, height: badge, borderRadius: badge / 2, backgroundColor: colors.accent, borderColor: colors.surface }]}>
+          <Camera size={Math.round(badge * 0.46)} color={colors.onAccent} />
         </View>
       ) : null}
     </View>
@@ -104,15 +116,11 @@ export function AvatarEditor({ profile, userId, name, editable }: { profile: Pro
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: SIZE, height: SIZE },
-  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center' },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     right: -2,
     bottom: -2,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',

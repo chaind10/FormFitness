@@ -12,87 +12,44 @@ listings) is in the [release checklist](RELEASE.md).
 
 ## Features from the brief that aren't built yet
 
-| Priority | Feature                                | What exists                                                                                                                                                                                  | What it needs                                                                                                                                                                                                                    |
-| -------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1       | Training programs                      | Routines, 9 starter routines, workout history.                                                                                                                                               | Multi-week plans ("Upper / Lower split · 4 days a week · Intermediate"), a weekly schedule, progression rules, and "Start today's workout" on Today and Train.                                                                   |
-| P1       | Focused active-workout view            | A list of every exercise, the rest timer, previous performance, supersets, set types in a sheet.                                                                                             | The one-exercise view from the designs: "02 / 06", Start / Rest / End controls, a visible set-type column (normal, drop, failure, warm-up), "Previous" and "Goal" lines, and an "Up next" list. Keep the list view as an option. |
-| P1       | Photos                                 | Avatar photos. Private `meal-photos` and `progress-photos` storage buckets with row-level security.                                                                                          | Meal, food and recipe photos and progress photos: picking, resizing, removing location data before upload, and private signed links.                                                                                             |
-| P1       | Daily micronutrients                   | Micronutrients per food, where the database has them.                                                                                                                                        | A daily total with "View micronutrients" on the Nutrition tab. Unknown values must stay unknown, never zero.                                                                                                                     |
-| P2       | AI coach chat and "Analyze my workout" | The `ai-coach` Edge Function with request size limits, safety instructions for the model, and tests. It answers `503 ai_not_configured` until a provider is set. Rule-based tips work today. | A language-model provider. Its key goes in Edge Function secrets, never in the app. Also a per-user rate limit and cost cap, an evaluation set, and the chat screen with suggested prompts and the disclaimer.                   |
-| P2       | AI meal photo recognition              | Barcode scanning, search, custom foods.                                                                                                                                                      | The same provider, "Take photo" and "Upload from gallery" in Add food, and the "Review your photo" screen. A person confirms every food and portion before it's logged.                                                          |
-| P2       | Apple Health and Health Connect        | Steps, sleep and recovery widgets that say "coming later".                                                                                                                                   | A HealthKit and Health Connect module with a config plugin, permission screens, reading steps, sleep and weight, writing workouts, "Connected devices" in Profile, and the store review justification.                           |
-| P2       | Remote push notifications              | Local reminders and the rest-timer notification.                                                                                                                                             | An APNs key and FCM credentials in EAS, a table of device tokens, and a server-side sender (an Edge Function on a schedule).                                                                                                     |
-| P2       | Subscriptions                          | The `user_entitlements` table, which only the server can write.                                                                                                                              | App Store and Play billing, server-side receipt checks that write entitlements, a paywall, and "Restore purchases".                                                                                                              |
-| P2       | Exercise demonstrations                | 66 exercises with written steps, muscles and equipment.                                                                                                                                      | Licensed start and end position images and motion demos. A qualified person must review each one for anatomical accuracy first; see [EXERCISE_MEDIA.md](EXERCISE_MEDIA.md).                                                      |
+| Priority | Feature                         | What exists                                                                                                                                                                                                                                                                                                                                                                                                                                                              | What it needs                                                                                                                                                                                                                                |
+| -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1       | Photos                          | Avatar photos. Private `meal-photos` and `progress-photos` storage buckets with row-level security. Foods and meals show drawn illustrations where the designs show photos.                                                                                                                                                                                                                                                                                              | Meal, food and recipe photos and progress photos: picking, resizing, removing location data before upload, and private signed links. Keep the illustrations as the fallback.                                                                 |
+| P2       | AI coach chat                   | The Coach screen from the designs: "Analyze my workout", suggested questions and the disclaimer. Answers are worked out on the device from the person's logs, with references and limitations, and questions about pain, medication, eating disorders or crisis are passed to professionals or helplines. The `ai-coach` Edge Function has request size limits, safety instructions for the model and tests; it answers `503 ai_not_configured` until a provider is set. | A language-model provider for free-form questions. Its key goes in Edge Function secrets, never in the app. Also a per-user rate limit and cost cap, and an evaluation set that includes the safety cases the on-device answers cover today. |
+| P2       | AI meal photo recognition       | Barcode scanning, search, custom foods.                                                                                                                                                                                                                                                                                                                                                                                                                                  | The same provider, "Take photo" and "Upload from gallery" in Add food, and the "Review your photo" screen. A person confirms every food and portion before it's logged.                                                                      |
+| P2       | Apple Health and Health Connect | Steps, sleep and recovery widgets that say "coming later". "Connected devices" in Profile says syncing isn't available yet.                                                                                                                                                                                                                                                                                                                                              | A HealthKit and Health Connect module with a config plugin, permission screens, reading steps, sleep and weight, writing workouts, the "Connected devices" screen, and the store review justification.                                       |
+| P2       | Remote push notifications       | Local reminders and the rest-timer notification.                                                                                                                                                                                                                                                                                                                                                                                                                         | An APNs key and FCM credentials in EAS, a table of device tokens, and a server-side sender (an Edge Function on a schedule).                                                                                                                 |
+| P2       | Subscriptions                   | The `user_entitlements` table, which only the server can write.                                                                                                                                                                                                                                                                                                                                                                                                          | App Store and Play billing, server-side receipt checks that write entitlements, a paywall, and "Restore purchases".                                                                                                                          |
+| P2       | Exercise demonstration sign-off | Animated start, end and motion demos for all 66 exercises, shown in development and preview builds with an "Awaiting coach review" badge. The welcome screen's squat follows the same rule.                                                                                                                                                                                                                                                                              | A qualified coach or physiotherapist to check each demo and sign it off; production builds show only signed-off demos. See [EXERCISE_MEDIA.md](EXERCISE_MEDIA.md).                                                                           |
+| P3       | Multi-week programs             | Four weekly programs (full body, upper / lower, push / pull / legs, bodyweight at home) that schedule their routines, "Start today's workout" on Today and Train, and per-exercise progression suggestions.                                                                                                                                                                                                                                                              | Plans that change week to week: phases, deload weeks and program-wide progression rules.                                                                                                                                                     |
 
-## Matching the Figma designs
+## Where the app differs from the Figma designs
 
-Found by comparing the app with the Figma screens. Most are small, except where marked
-_(needs a feature above)_.
+Every screen in the Figma file is built and uses its colours, with carbs in orange and fat in blue.
+These differences remain, each for a reason:
 
-**Everywhere**
-
-- The lowercase "form." wordmark in the headers and on the welcome screen. Needs the logo file
-  from the design file.
-- Screen titles end with a full stop in the designs ("Train.", "Create a food.").
-- **Macro colours disagree.** The designs use orange for carbs and blue for fat; the app uses blue
-  for carbs and orange for fat. Pick one and apply it to every bar, ring and chart.
-
-**Welcome and onboarding**
-
-- Welcome: a photo hero (needs a licensed photo; see [ASSETS.md](ASSETS.md)), "self starts here."
-  in lime, the buttons in the order Google, Apple, email, and "Already have an account? Sign in".
-- Onboarding: a three-part progress bar with "Back" and "STEP 1 OF 3", two-tone headlines, four
-  goal cards plus a "Not sure yet? You can explore first." link (the app shows five cards), and
-  "Skip for now" on step 1.
-
-**Today**
-
-- The goal ("Lean bulk") under the greeting.
-- "+ Water" and "+ Food" buttons inside the rings card.
-- A lime "Today's training" card.
-- Check marks on finished days in the week strip.
-
-**Train**
-
-- A "Current program" card _(needs programs)_.
-- A large "Explore exercise library" button.
-- The focused workout view _(see above)_.
-
-**Nutrition**
-
-- "Lean bulk · Daily food diary" under the title.
-- Calories and an Edit action on each meal.
-- Meal photos _(needs photos)_.
-- "View micronutrients" _(needs the daily total)_.
-- An "+ Add food" button at the bottom of the diary.
-
-**Add food, food detail, create food and recipe**
-
-- Add food: food thumbnails, an "Add" button on recent foods, a "Create recipe" shortcut, and photo
-  logging _(needs AI)_.
-- Food detail: a photo header with "Change photo", a "Verified database entry" badge, and "Save as
-  custom food".
-- Create food and create recipe: an optional photo.
-
-**Progress**
-
-- Ranges 1W, 1M, 3M and 1Y (the app has 1M, 3M, 6M and 1Y).
-- A consistency ring ("14 of 16 sessions").
-- An orange streak card with bars.
-- A purple training-volume tile with the change in percent.
-- Personal records as a list.
-
-**Coach**
-
-- The chat screen with suggested prompts and the disclaimer _(needs AI)_.
-
-**Profile**
-
-- "Connected devices" _(needs Health)_.
-- A "Hide calories and weight" switch at the top level (the app has it under Privacy and data).
-- "Units & accessibility" as a section name.
-- The sign-in method under the account ("Google account · Synced").
+- **Photos are drawn.** Food and meal photos, and the photo header on a food, are drawn food
+  illustrations (original work, no licensing needed). Real photos wait for the Photos feature above.
+- **Exercise imagery is drawn and animated.** Each exercise shows its start and end positions, with
+  a "Motion demo" to play the movement. Production builds hide a demo until a qualified reviewer
+  signs it off, so before sign-off they show the written steps instead (see
+  [EXERCISE_MEDIA.md](EXERCISE_MEDIA.md)). The welcome screen's figure falls back to the progress
+  rings in the same way.
+- **No "Verified database entry" badge.** Food detail names its source instead ("Source: USDA
+  FoodData Central (public domain)"); calling an entry verified would need a verification process.
+- **Sign in with Apple** uses Apple's own button on iOS, as Apple's guidelines require.
+- **Profile** opens from the header avatar and sits above the tabs, so it has a close button where
+  the avatar was. "Connected devices" explains that health syncing isn't available yet, and the
+  rest of the settings (targets, notifications, the Today screen, meal names, account, sync, legal
+  and sign-out) are under "More settings".
+- **Progress** keeps "Log weight" and "Measurements" on the body weight card, because that's where
+  weight is logged. The volume change is left out until the person has a full earlier period to
+  compare with, and the weekly chart starts the week their history does.
+- **Coach** answers the questions it lists, and "Analyze my workout", from the person's own logs.
+  Free-form questions need the AI provider above, so other questions get a list of what it can
+  answer.
+- **The "form." wordmark** is set in Inter Bold. Swap in the logo file if the design file's
+  lettering differs.
 
 ## Platform and quality
 

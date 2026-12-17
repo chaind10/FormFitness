@@ -7,6 +7,7 @@ import {
   MAX_PAST_DIARY_DAYS,
   parseDiaryDay,
   parseMealKey,
+  parseMealParam,
   parseQuantityParam,
 } from '@/features/nutrition/diary-target';
 import { referenceFood, sanitizeFoodItem, searchReferenceFoods } from '@/features/nutrition/food-search';
@@ -156,6 +157,20 @@ describe('diary links', () => {
     expect(parseMealKey('dinner', DEFAULT_MEAL_SLOTS, noon)).toBe('dinner');
     for (const bad of ['brunch', '', null, 7, '__proto__', 'constructor', 'toString']) {
       expect(parseMealKey(bad, DEFAULT_MEAL_SLOTS, noon)).toBe('lunch');
+    }
+  });
+
+  it('opens a well-formed meal from a link, even one the person has since removed', () => {
+    const noon = new Date(2026, 11, 16, 12, 0);
+    expect(parseMealParam('dinner', DEFAULT_MEAL_SLOTS, noon)).toBe('dinner');
+    expect(parseMealParam('second_breakfast', DEFAULT_MEAL_SLOTS, noon)).toBe('second_breakfast');
+    expect(parseMealParam('a'.repeat(40), DEFAULT_MEAL_SLOTS, noon)).toBe('a'.repeat(40));
+  });
+
+  it('falls back to the meal for the time of day for a malformed meal link', () => {
+    const noon = new Date(2026, 11, 16, 12, 0);
+    for (const bad of ['', 'Dinner', '../dinner', 'din ner', 'a'.repeat(41), 'dinner;drop', '%2e%2e', null, undefined, 7, ['dinner']]) {
+      expect(parseMealParam(bad, DEFAULT_MEAL_SLOTS, noon)).toBe('lunch');
     }
   });
 

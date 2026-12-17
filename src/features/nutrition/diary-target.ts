@@ -24,6 +24,16 @@ export function parseMealKey(value: unknown, slots: readonly MealSlot[], now: Da
   return typeof value === 'string' && slots.some((s) => s.key === value) ? value : mealForTime(slots, now);
 }
 
+const MEAL_KEY_FORMAT = /^[a-z0-9_]{1,40}$/;
+
+/**
+ * A meal to show from a link. Unlike `parseMealKey`, a well-formed key that is no longer one of
+ * the person's meals is kept, so food logged under a meal they since removed can still be opened.
+ */
+export function parseMealParam(value: unknown, slots: readonly MealSlot[], now: Date = new Date()): string {
+  return typeof value === 'string' && MEAL_KEY_FORMAT.test(value) ? value : mealForTime(slots, now);
+}
+
 export function clampDiaryDay(day: DayKey, today: DayKey): DayKey {
   if (diffInDays(today, day) > MAX_FUTURE_DIARY_DAYS) return addDays(today, MAX_FUTURE_DIARY_DAYS);
   if (diffInDays(today, day) < -MAX_PAST_DIARY_DAYS) return addDays(today, -MAX_PAST_DIARY_DAYS);

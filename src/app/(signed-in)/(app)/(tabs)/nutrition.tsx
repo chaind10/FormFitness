@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChefHat, ChevronLeft, ChevronRight, ClipboardCopy, Copy, MoreHorizontal, PencilLine, Plus, ScanBarcode, Trash2, Utensils } from 'lucide-react-native';
+import { ChefHat, ChevronLeft, ChevronRight, ClipboardCopy, Copy, MoreHorizontal, PencilLine, Plus, ScanBarcode, Utensils } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,24 +15,24 @@ import { Text } from '@/components/ui/Text';
 import { useToast } from '@/components/ui/Toast';
 import { TabHeader } from '@/features/app-shell/TabHeader';
 import { useActiveTargets } from '@/features/goals/hooks';
+import { isMinorAge } from '@/features/goals/logic/targets';
 import { CopySheet, type CopySource } from '@/features/nutrition/components/CopySheet';
 import { DaySummaryCard } from '@/features/nutrition/components/DaySummaryCard';
-import { EntrySheet } from '@/features/nutrition/components/EntrySheet';
 import { MealCard } from '@/features/nutrition/components/MealCard';
 import { WaterCard } from '@/features/nutrition/components/WaterCard';
 import { MAX_FUTURE_DIARY_DAYS, MAX_PAST_DIARY_DAYS, parseDiaryDay } from '@/features/nutrition/diary-target';
-import { handOffSnapshot } from '@/features/nutrition/food-picker';
-import { useAddDiaryEntry, useCopyDay, useDiaryDay, useRemoveDiaryEntry, useWaterDay } from '@/features/nutrition/hooks';
-import { mealName } from '@/features/nutrition/logic/meals';
+import { useCopyDay, useDiaryDay, useRemoveDiaryEntry, useWaterDay } from '@/features/nutrition/hooks';
+import { mealForTime, mealName } from '@/features/nutrition/logic/meals';
 import { summarizeDay } from '@/features/nutrition/logic/nutrients';
 import type { DiaryEntry } from '@/features/nutrition/types';
 import { useProfile } from '@/features/profile/hooks';
+import { goalTag } from '@/features/profile/labels';
 import { DEFAULT_MEAL_SLOTS } from '@/features/profile/types';
 import { useData } from '@/services/data/DataProvider';
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING } from '@/theme/tokens';
-import { addDays, diffInDays, formatDayLong, relativeDayLabel, toDayKey, type DayKey } from '@/utils/dates';
+import { addDays, ageOn, diffInDays, formatDayLong, relativeDayLabel, toDayKey, type DayKey } from '@/utils/dates';
 import { friendlyError } from '@/utils/errors';
 
 const EMPTY_ENTRIES: DiaryEntry[] = [];
@@ -67,13 +67,10 @@ export default function NutritionScreen() {
   const targets = useActiveTargets(day);
   const copyDay = useCopyDay();
   const remove = useRemoveDiaryEntry();
-  const add = useAddDiaryEntry();
   const dialog = useDialog();
   const toast = useToast();
   const { syncNow } = useData();
   const [refreshing, setRefreshing] = useState(false);
-  const [openEntry, setOpenEntry] = useState<DiaryEntry | null>(null);
-  const [mealMenu, setMealMenu] = useState<string | null>(null);
   const [dayMenu, setDayMenu] = useState(false);
   const [copySource, setCopySource] = useState<CopySource | null>(null);
 
@@ -83,6 +80,13 @@ export default function NutritionScreen() {
   const unitSystem = p?.unitSystem ?? 'metric';
   const entries = diary.data ?? EMPTY_ENTRIES;
   const slotKeys = slots.map((s) => s.key);
+  const tag = p
+    ? goalTag(p.primaryGoal, {
+        isMinor: isMinorAge(p.dateOfBirth ? ageOn(p.dateOfBirth, today) : null),
+        hideCalories: p.privacy.hideCalories,
+        hideWeight: p.privacy.hideWeight,
+      })
+    : null;
 
   const { summary, byMeal, mealKeys } = groupDiary(entries, slotKeys);
 
@@ -102,16 +106,9 @@ export default function NutritionScreen() {
   };
 
   const addTo = useCallback((mealKey: string) => router.push({ pathname: '/food/search', params: { meal: mealKey, day } }), [day]);
-  const openEntryCb = useCallback((entry: DiaryEntry) => setOpenEntry(entry), []);
-  const openMealMenu = useCallback((mealKey: string) => setMealMenu(mealKey), []);
-
-  const viewFood = (entry: DiaryEntry) => {
-    handOffSnapshot(entry.food);
-    router.push({
-      pathname: '/food/[id]',
-      params: { id: entry.food.foodId, meal: entry.mealKey, day: entry.dayKey, serving: entry.food.servingId, qty: String(Math.round(entry.quantity * 1000) / 1000) },
-    });
-  };
+  const openMeal = useCallback((mealKey: string) => router.push({ pathname: '/food/meal', params: { meal: mealKey, day } }), [day]);
+  // The meal that fits the time of day; Add food lets the person pick another.
+  const addFood = () => addTo(mealForTime(slots, new Date()));
 
   const copyPreviousDay = async () => {
     const from = addDays(day, -1);
@@ -132,39 +129,6 @@ export default function NutritionScreen() {
     } catch (e) {
       toast.show(friendlyError(e, 'Could not copy these foods.'), { tone: 'error' });
     }
-  };
-
-  const clearMeal = async (mealKey: string) => {
-    const list = byMeal.get(mealKey) ?? [];
-    if (list.length === 0) return;
-    const ok = await dialog.confirm({
-      title: `Clear ${mealName(slots, mealKey)}?`,
-      message: `${list.length} ${list.length === 1 ? 'food is' : 'foods are'} removed from this day. You can undo right after.`,
-      confirmLabel: 'Clear meal',
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await Promise.all(list.map((e) => remove.mutateAsync(e.id)));
-      toast.show(`Cleared ${mealName(slots, mealKey)}.`, {
-        actionLabel: 'Undo',
-        onAction: () =>
-          void Promise.all(list.map((e) => add.mutateAsync({ dayKey: e.dayKey, mealKey: e.mealKey, food: e.food, quantity: e.quantity }))).catch(() =>
-            toast.show('Could not restore every food.', { tone: 'error' }),
-          ),
-      });
-    } catch {
-      toast.show('Could not clear this meal.', { tone: 'error' });
-    }
-  };
-
-  const mealActions = (mealKey: string): SheetAction[] => {
-    const count = byMeal.get(mealKey)?.length ?? 0;
-    return [
-      { key: 'add', label: 'Add food', icon: Plus, onPress: () => addTo(mealKey) },
-      { key: 'copy', label: 'Copy to another day or meal', icon: Copy, disabled: count === 0, onPress: () => setCopySource({ kind: 'meal', fromDay: day, fromMeal: mealKey, count }) },
-      { key: 'clear', label: 'Clear meal', icon: Trash2, destructive: true, disabled: count === 0, onPress: () => void clearMeal(mealKey) },
-    ];
   };
 
   const dayActions: SheetAction[] = [
@@ -188,7 +152,8 @@ export default function NutritionScreen() {
   return (
     <Screen insetBottom={false} tabRoot refreshing={refreshing} onRefresh={() => void refresh()} testID="nutrition-screen">
       <TabHeader
-        title="Nutrition"
+        title="Nutrition."
+        subtitle={[tag, 'Daily food diary'].filter(Boolean).join(' · ')}
         actions={<IconButton icon={MoreHorizontal} accessibilityLabel="Diary options" onPress={() => setDayMenu(true)} testID="diary-menu" />}
       />
 
@@ -214,12 +179,19 @@ export default function NutritionScreen() {
       ) : diary.isPending || profile.isPending || targets.isPending ? (
         <View style={styles.stack}>
           <Skeleton height={170} radius={16} />
-          <Skeleton height={120} radius={16} />
-          <Skeleton height={96} radius={16} />
+          <Skeleton height={88} radius={16} />
+          <Skeleton height={88} radius={16} />
         </View>
       ) : (
         <View style={styles.stack}>
-          <DaySummaryCard totals={summary.totals} targets={targets.data ?? null} hideCalories={hideCalories} onSetTargets={() => router.push('/profile/targets')} testID="day-summary" />
+          <DaySummaryCard
+            totals={summary.totals}
+            targets={targets.data ?? null}
+            hideCalories={hideCalories}
+            onSetTargets={() => router.push('/profile/targets')}
+            onViewNutrients={() => router.push({ pathname: '/food/nutrients', params: { day } })}
+            testID="day-summary"
+          />
 
           {entries.length === 0 && previousCount > 0 && dayOffset <= 0 ? (
             <Card variant="outline" style={styles.copyCard}>
@@ -230,17 +202,23 @@ export default function NutritionScreen() {
             </Card>
           ) : null}
 
+          <View style={styles.sectionHead}>
+            <Text variant="section" accessibilityRole="header" style={styles.flex}>
+              Food diary
+            </Text>
+            <Button label="Add food" icon={Plus} variant="ghost" size="compact" onPress={addFood} style={styles.headLink} testID="diary-add-food" />
+          </View>
+
           {mealKeys.map((key) => (
             <MealCard
               key={key}
               mealKey={key}
               name={mealName(slots, key)}
-              entries={byMeal.get(key) ?? []}
+              entries={byMeal.get(key) ?? EMPTY_ENTRIES}
               totals={summary.byMeal[key]}
               hideCalories={hideCalories}
+              onOpen={openMeal}
               onAdd={addTo}
-              onOpenEntry={openEntryCb}
-              onMenu={openMealMenu}
             />
           ))}
 
@@ -255,17 +233,11 @@ export default function NutritionScreen() {
               testID="water-card"
             />
           )}
+
+          <Button label="Add food" icon={Plus} fullWidth onPress={addFood} testID="add-food" />
         </View>
       )}
 
-      <EntrySheet entry={openEntry} slots={slots} hideCalories={hideCalories} onClose={() => setOpenEntry(null)} onViewFood={viewFood} />
-      <ActionSheet
-        visible={mealMenu !== null}
-        onClose={() => setMealMenu(null)}
-        title={mealMenu ? mealName(slots, mealMenu) : ''}
-        actions={mealMenu ? mealActions(mealMenu) : []}
-        testID="meal-menu"
-      />
       <ActionSheet visible={dayMenu} onClose={() => setDayMenu(false)} title={relativeDayLabel(day, today)} subtitle={formatDayLong(day)} actions={dayActions} testID="day-menu" />
       <CopySheet source={copySource} slots={slots} today={today} onClose={() => setCopySource(null)} onCopied={(to) => setDay(to)} />
     </Screen>
@@ -313,6 +285,8 @@ function DateBar({
 
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xs },
+  headLink: { marginRight: -SPACING.sm },
   flex: { flex: 1 },
   copyCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   dateBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADII.card, paddingHorizontal: SPACING.xxs, minHeight: 56 },

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Pencil, SearchX, Star, Trash2, Trophy } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -13,7 +13,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useToast } from '@/components/ui/Toast';
-import { ExerciseMediaCard } from '@/features/exercises/components/ExerciseMediaCard';
+import { ExerciseDemoCard } from '@/features/exercises/components/ExerciseDemoCard';
 import { exerciseSummary } from '@/features/exercises/components/ExerciseRow';
 import { useExerciseDetail, useExercises, useFavoriteExerciseIds, useRemoveCustomExercise, useSetExerciseFavorite } from '@/features/exercises/hooks';
 import { findAlternatives } from '@/features/exercises/logic/library';
@@ -57,6 +57,7 @@ function ExerciseDetail({ exercise, deleted, profile }: { exercise: Exercise; de
   const setFavorite = useSetExerciseFavorite();
   const removeCustom = useRemoveCustomExercise();
   const sessions = useExerciseSessions(exercise.id);
+  const focused = useIsFocused();
   const all = useExercises();
   const dialog = useDialog();
   const toast = useToast();
@@ -142,7 +143,7 @@ function ExerciseDetail({ exercise, deleted, profile }: { exercise: Exercise; de
 
       {deleted ? <InlineAlert tone="info" message="You deleted this custom exercise. It stays in your past workouts." /> : null}
 
-      <ExerciseMediaCard exercise={exercise} />
+      <ExerciseDemoCard exercise={exercise} active={focused} />
 
       <View style={styles.badges}>
         <Badge label={EXPERIENCE_LABELS[exercise.difficulty].title} />

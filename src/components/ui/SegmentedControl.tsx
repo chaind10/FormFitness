@@ -17,13 +17,16 @@ export interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  /** "accent" marks the selected segment in lime, as the Progress range does in the designs. */
+  tone?: 'neutral' | 'accent';
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
 
-export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel, testID, style }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel, tone = 'neutral', testID, style }: SegmentedControlProps<T>) {
   const { colors, scheme } = useTheme();
-  const selectedBg = scheme === 'dark' ? colors.border : colors.surface;
+  const accent = tone === 'accent';
+  const selectedBg = accent ? colors.accentMuted : scheme === 'dark' ? colors.border : colors.surface;
   return (
     <View
       testID={testID}
@@ -39,7 +42,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
             testID={testID ? `${testID}-${option.value}` : undefined}
             accessibilityRole="tab"
             accessibilityLabel={option.accessibilityLabel ?? option.label}
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             pressedScale={1}
             onPress={() => {
               if (!selected) {
@@ -47,9 +50,9 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
                 onChange(option.value);
               }
             }}
-            style={[styles.segment, selected ? [styles.selected, { backgroundColor: selectedBg }] : null]}
+            style={[styles.segment, selected ? [accent ? null : styles.selected, { backgroundColor: selectedBg }] : null]}
           >
-            <Text variant="supportingStrong" color={selected ? 'text' : 'textSecondary'} numberOfLines={1} align="center">
+            <Text variant="supportingStrong" color={selected ? (accent ? 'accentText' : 'text') : 'textSecondary'} numberOfLines={1} align="center">
               {option.label}
             </Text>
           </PressableScale>

@@ -1,6 +1,6 @@
 import {
   consecutiveTrainingDays,
-  groupMuscleSets,
+  groupSetsInRange,
   muscleSetsInRange,
   patternBalance,
   weekConsistency,
@@ -119,14 +119,21 @@ describe('training analytics', () => {
     expect(weeklyVolume({ sessions: [], today, weekStartsOn: 1, weeks: 0 })).toHaveLength(1);
   });
 
-  it('counts muscle sets in a date range and groups them', () => {
+  it('counts muscle sets in a date range', () => {
     const muscles = muscleSetsInRange(sessions, d('2026-12-07'), today);
     expect(muscles.chest).toBe(2);
     expect(muscles.quads).toBe(3);
     expect(muscles.front_delts).toBe(1); // only from bench secondary (discarded OHP ignored)
-    const groups = groupMuscleSets(muscles);
-    expect(groups.legs).toBeGreaterThan(3);
-    expect(groups.chest).toBe(2);
+  });
+
+  it('counts each set once per muscle group', () => {
+    // Three squat sets are three leg sets, not quads + glutes + half each for hamstrings and adductors.
+    // Bench: chest 2, shoulders and arms 0.5 a set. Row: back 1, arms and shoulders 0.5. Squat: back
+    // (lower back) and core (abs) 0.5 a set.
+    expect(groupSetsInRange(sessions, d('2026-12-07'), today)).toEqual({ chest: 2, back: 2.5, shoulders: 1.5, arms: 1.5, core: 1.5, legs: 3 });
+    // The discarded session and days outside the range don't count.
+    expect(groupSetsInRange(sessions, d('2026-12-15'), d('2026-12-15'))).toEqual({ chest: 0, back: 0, shoulders: 0, arms: 0, core: 0, legs: 0 });
+    expect(groupSetsInRange([], d('2026-12-01'), today)).toEqual({ chest: 0, back: 0, shoulders: 0, arms: 0, core: 0, legs: 0 });
   });
 
   it('measures push/pull and upper/lower balance', () => {

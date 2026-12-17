@@ -59,7 +59,8 @@ function TargetsForm({ profile, weightKg }: { profile: Profile; weightKg: number
   return (
     <OnboardingFrame
       step={3}
-      title="Review your targets"
+      title="Review your"
+      titleAccent="targets."
       subtitle="Edit anything that doesn't feel right. Nothing is saved until you approve."
       testID="onboarding-targets"
       footer={

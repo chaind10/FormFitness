@@ -7,7 +7,7 @@ import { ActiveWorkoutBar } from '@/features/workouts/active/ActiveWorkoutBar';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
-import { RADII, SIZES, SPACING } from '@/theme/tokens';
+import { SIZES, SPACING } from '@/theme/tokens';
 
 export const TABS: Record<string, { label: string; icon: LucideIcon }> = {
   index: { label: 'Today', icon: House },
@@ -52,20 +52,20 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
               key={route.key}
               role="tab"
               accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               accessibilityLabel={options?.tabBarAccessibilityLabel ?? `${label}, tab ${index + 1} of ${state.routes.length}`}
               testID={`tab-${route.name}`}
               onPress={onPress}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               style={styles.tab}
             >
-              <View style={[styles.indicator, focused ? { backgroundColor: colors.accentMuted } : null]}>
+              <View style={styles.indicator}>
                 <Icon size={22} color={iconColor} strokeWidth={focused ? 2.4 : 2} />
               </View>
               <Text
                 variant="meta"
-                color={focused ? 'text' : 'textSecondary'}
-                weight={focused ? 'semibold' : 'medium'}
+                color={focused ? 'accentText' : 'textSecondary'}
+                weight={focused ? 'bold' : 'medium'}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.25}
               >
@@ -83,5 +83,5 @@ const styles = StyleSheet.create({
   container: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: SPACING.xs },
   row: { flexDirection: 'row', minHeight: SIZES.tabBarHeight - SPACING.xs },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: SIZES.touch + 8, paddingVertical: 2 },
-  indicator: { width: 56, height: 30, borderRadius: RADII.pill, alignItems: 'center', justifyContent: 'center' },
+  indicator: { width: 56, height: 30, alignItems: 'center', justifyContent: 'center' },
 });

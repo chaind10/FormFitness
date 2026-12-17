@@ -21,6 +21,7 @@ import {
   weightTrend,
 } from '@/features/progress/logic/progress';
 import { useRoutines, useSessions } from '@/features/workouts/hooks';
+import { nextPlanned } from '@/features/workouts/programs';
 import type { Routine, WorkoutSession } from '@/features/workouts/types';
 import { addDays, ageOn, dayKeyToDate, startOfWeek, toDayKey, weekdayOf, type DayKey, type Weekday } from '@/utils/dates';
 
@@ -86,6 +87,7 @@ export function useDashboardData(today: DayKey = toDayKey()) {
       entriesToday: diary.data?.length ?? 0,
       trend,
       todaysRoutine: routineForToday(routines.data ?? [], sessionsToday, today),
+      nextWorkout: nextPlanned(routines.data ?? [], today),
     };
   }, [sessions.data, today, weekStartsOn, targets.data, p?.trainingDaysPerWeek, routines.data, diary.data, water.data, measurements.data]);
 
@@ -145,6 +147,7 @@ export function useDashboardData(today: DayKey = toDayKey()) {
     sessions,
     measurements,
     ...derived,
+    insightContext,
     insights,
     insight: insights[0] ?? null,
     loading: profile.isPending || targets.isPending || diary.isPending || water.isPending,

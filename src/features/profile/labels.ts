@@ -1,12 +1,30 @@
 import type { Allergen, DietaryPreference, Equipment, ExperienceLevel, GoalPace, PrimaryGoal, Sex } from '@/features/profile/types';
 
 export const GOAL_LABELS: Record<PrimaryGoal, { title: string; description: string }> = {
-  build_muscle: { title: 'Build muscle', description: 'Get stronger and add lean muscle.' },
-  lose_fat: { title: 'Lose fat', description: 'Lose weight gradually while keeping your strength.' },
-  maintain: { title: 'Maintain my weight', description: 'Stay where you are and feel your best.' },
-  improve_fitness: { title: 'Improve fitness', description: 'Build energy, endurance and healthy habits.' },
+  build_muscle: { title: 'Build muscle', description: 'Get stronger and build muscle over time.' },
+  lose_fat: { title: 'Lose fat', description: 'Work toward gradual, sustainable fat loss.' },
+  maintain: { title: 'Maintain my weight', description: 'Build healthy habits and stay consistent.' },
+  improve_fitness: { title: 'Improve fitness', description: 'Move more and build stamina.' },
   unsure: { title: "I'm not sure yet", description: "We'll start with balanced targets you can adjust anytime." },
 };
+
+/** The goal as the short tag shown under screen titles ("Lean bulk"), as in the designs. */
+export const GOAL_TAGS: Record<PrimaryGoal, string | null> = {
+  build_muscle: 'Lean bulk',
+  lose_fat: 'Fat loss',
+  maintain: 'Maintenance',
+  improve_fitness: 'Fitness',
+  unsure: null,
+};
+
+/**
+ * The goal tag for a person, or null. It talks about body composition, so it stays hidden for
+ * anyone under 18 and for anyone who hides calories or weight.
+ */
+export function goalTag(goal: PrimaryGoal | null | undefined, options: { isMinor: boolean; hideCalories: boolean; hideWeight: boolean }): string | null {
+  if (!goal || options.isMinor || options.hideCalories || options.hideWeight) return null;
+  return GOAL_TAGS[goal];
+}
 
 export const PACE_LABELS: Record<GoalPace, { title: string; description: string }> = {
   gentle: { title: 'Gentle', description: 'Slower change that is easier to sustain.' },

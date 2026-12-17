@@ -43,6 +43,17 @@ export interface ThemeColors {
   danger: string;
   onDanger: string;
   dangerMuted: string;
+  /**
+   * Card fills tinted with a series colour: today's training (lime), water and consistency
+   * (blue), training volume (purple) and the streak (orange). Text and series colours keep
+   * ≥ 4.5:1 on them.
+   */
+  accentSurface: string;
+  hydrationSurface: string;
+  progressSurface: string;
+  motivationSurface: string;
+  /** Empty part of a segmented ring. */
+  ringTrack: string;
   /** Darker shade of each series, used for the "beyond target" lap of a ring. */
   accentDeep: string;
   hydrationDeep: string;
@@ -82,6 +93,11 @@ const dark: ThemeColors = {
   danger: '#FF8A7A', // 7.20:1 on surface
   onDanger: '#141714', // 7.89:1
   dangerMuted: 'rgba(255, 138, 122, 0.14)',
+  accentSurface: '#243322',
+  hydrationSurface: '#22363F',
+  progressSurface: '#2D2640',
+  motivationSurface: '#3A2A20',
+  ringTrack: '#343B32',
   accentDeep: '#7FA83A',
   hydrationDeep: '#4F8DB3',
   progressDeep: '#8E6BD1',
@@ -118,6 +134,11 @@ const light: ThemeColors = {
   danger: '#B3261E', // 6.07:1 on background
   onDanger: '#FFFFFF', // 6.54:1
   dangerMuted: 'rgba(179, 38, 30, 0.1)',
+  accentSurface: '#EAF4D6',
+  hydrationSurface: '#E1EFF6',
+  progressSurface: '#EFE6FA',
+  motivationSurface: '#FAE9D9',
+  ringTrack: '#DDE1D8',
   accentDeep: '#355806',
   hydrationDeep: '#065A75',
   progressDeep: '#5E2AA3',

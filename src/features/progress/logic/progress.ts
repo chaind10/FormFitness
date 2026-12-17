@@ -3,7 +3,7 @@
  */
 
 import { MUSCLE_GROUP_OF, type Muscle, type MuscleGroup } from '@/features/exercises/types';
-import { summarizeSession } from '@/features/workouts/logic/performance';
+import { emptyGroupSets, summarizeSession } from '@/features/workouts/logic/performance';
 import type { WorkoutSession } from '@/features/workouts/types';
 import {
   addDays,
@@ -205,10 +205,15 @@ export function muscleSetsInRange(sessions: readonly WorkoutSession[], from: Day
   return totals;
 }
 
-export function groupMuscleSets(muscleSets: Partial<Record<Muscle, number>>): Record<MuscleGroup, number> {
-  const out: Record<MuscleGroup, number> = { chest: 0, back: 0, shoulders: 0, arms: 0, core: 0, legs: 0 };
-  for (const [muscle, sets] of Object.entries(muscleSets) as [Muscle, number][]) {
-    out[MUSCLE_GROUP_OF[muscle]] += sets;
+/** Working sets per muscle group across completed sessions within [from, to]; see `SessionSummary.groupSets`. */
+export function groupSetsInRange(sessions: readonly WorkoutSession[], from: DayKey, to: DayKey): Record<MuscleGroup, number> {
+  const out = emptyGroupSets();
+  for (const session of sessions) {
+    if (session.status !== 'completed') continue;
+    const day = sessionDayKey(session);
+    if (compareDayKeys(day, from) < 0 || compareDayKeys(day, to) > 0) continue;
+    const groups = summarizeSession(session).groupSets;
+    for (const group of Object.keys(out) as MuscleGroup[]) out[group] += groups[group];
   }
   return out;
 }

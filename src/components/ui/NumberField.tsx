@@ -139,7 +139,7 @@ export function NumberField({
       selectTextOnFocus={selectTextOnFocus}
       maxLength={decimals > 0 ? 7 + 1 + decimals : 7}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !editable }}
+      aria-disabled={!editable}
       maxFontSizeMultiplier={1.4}
       testID={testID}
       style={[

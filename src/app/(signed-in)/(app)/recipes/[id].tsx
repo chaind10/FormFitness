@@ -6,16 +6,17 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useDialog } from '@/components/ui/Dialog';
-import { Divider, EmptyState, ErrorState, LoadingState } from '@/components/ui/display';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/display';
 import { IconButton } from '@/components/ui/IconButton';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { NumberField } from '@/components/ui/NumberField';
-import { PressableScale } from '@/components/ui/PressableScale';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
+import { foodArtFor } from '@/features/nutrition/art/food-art';
+import { FoodArt } from '@/features/nutrition/components/FoodArt';
 import { formatQuantity, portionLabel } from '@/features/nutrition/components/FoodRow';
 import { MACROS } from '@/features/nutrition/components/NutritionFacts';
 import { openFoodPicker } from '@/features/nutrition/food-picker';
@@ -28,7 +29,7 @@ import type { Recipe } from '@/features/nutrition/types';
 import { useProfile } from '@/features/profile/hooks';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { haptics } from '@/services/haptics';
-import { SIZES, SPACING } from '@/theme/tokens';
+import { RADII, SIZES, SPACING } from '@/theme/tokens';
 import { friendlyError } from '@/utils/errors';
 import { formatNumber } from '@/utils/units';
 
@@ -45,7 +46,7 @@ export default function RecipeScreen() {
   if (recipe.isPending) {
     return (
       <Screen>
-        <ScreenHeader title="Recipe" back />
+        <ScreenHeader title="Recipe" back backLabel="Back" />
         <LoadingState />
       </Screen>
     );
@@ -179,11 +180,17 @@ function RecipeEditor({ recipe }: { recipe: Recipe | null }) {
             testID="recipe-log"
           />
         ) : (
-          <Button label={savedId ? 'Save changes' : 'Create recipe'} fullWidth loading={save.isPending} onPress={() => void submit()} testID="recipe-save" />
+          <Button label={savedId ? 'Save changes' : 'Save recipe'} fullWidth loading={save.isPending} onPress={() => void submit()} testID="recipe-save" />
         )
       }
     >
-      <ScreenHeader title={savedId ? 'Recipe' : 'New recipe'} back />
+      <ScreenHeader
+        title={savedId ? 'Edit recipe.' : 'Create a recipe.'}
+        subtitle="Save your homemade meals for easy logging."
+        back
+        backLabel="Back"
+        hero={<FoodArt kind={foodArtFor(draft.name)} height={130} radius={RADII.lg} testID="recipe-art" />}
+      />
 
       <TextField
         label="Name"
@@ -196,71 +203,63 @@ function RecipeEditor({ recipe }: { recipe: Recipe | null }) {
         testID="recipe-name"
       />
 
-      <View style={styles.twoCol}>
-        <View style={styles.flex}>
-          <Text variant="supportingStrong" color="textSecondary">
+      <Card style={styles.servingsCard}>
+        <View style={styles.row}>
+          <Text variant="bodyStrong" style={styles.flex}>
             Servings
           </Text>
-          <View style={styles.row}>
-            <IconButton icon={Minus} variant="tonal" accessibilityLabel="Fewer servings" onPress={() => patch({ servings: Math.max(1, draft.servings - 1) })} disabled={draft.servings <= 1} />
-            <NumberField
-              value={draft.servings}
-              onChange={(v) => patch({ servings: v ?? 1 })}
-              min={1}
-              max={100}
-              accessibilityLabel="Servings this recipe makes"
-              invalid={Boolean(errors.servings)}
-              style={styles.servings}
-              testID="recipe-servings"
-            />
-            <IconButton icon={Plus} variant="tonal" accessibilityLabel="More servings" onPress={() => patch({ servings: Math.min(100, draft.servings + 1) })} disabled={draft.servings >= 100} />
-          </View>
-          {errors.servings ? (
-            <Text variant="meta" color="danger">
-              {errors.servings}
-            </Text>
-          ) : null}
+          <IconButton icon={Minus} variant="tonal" accessibilityLabel="Fewer servings" onPress={() => patch({ servings: Math.max(1, draft.servings - 1) })} disabled={draft.servings <= 1} />
+          <NumberField
+            value={draft.servings}
+            onChange={(v) => patch({ servings: v ?? 1 })}
+            min={1}
+            max={100}
+            accessibilityLabel="Servings this recipe makes"
+            invalid={Boolean(errors.servings)}
+            style={styles.servings}
+            testID="recipe-servings"
+          />
+          <IconButton icon={Plus} variant="tonal" accessibilityLabel="More servings" onPress={() => patch({ servings: Math.min(100, draft.servings + 1) })} disabled={draft.servings >= 100} />
         </View>
-      </View>
+        {errors.servings ? (
+          <Text variant="meta" color="danger">
+            {errors.servings}
+          </Text>
+        ) : null}
+      </Card>
 
       <View style={styles.group}>
         <Text variant="section">Ingredients</Text>
         {errors.ingredients ? <InlineAlert message={errors.ingredients} testID="recipe-ingredients-error" /> : null}
-        {draft.ingredients.length > 0 ? (
-          <Card padded={false}>
-            {draft.ingredients.map((ing, i) => {
-              const kcal = scaleNutrients(ing.food.nutrientsPer100, ing.amount).energy_kcal;
-              return (
-                <View key={`${ing.food.foodId}-${i}`}>
-                  {i > 0 ? <Divider inset={SPACING.md} /> : null}
-                  <PressableScale
-                    accessibilityRole="button"
-                    accessibilityLabel={`${ing.food.name}, ${portionLabel(ing.food, ing.quantity)}. Edit amount`}
-                    onPress={() => setEditing(i)}
-                    pressedOverlay
-                    pressedScale={1}
-                    style={styles.ingredient}
-                    testID={`ingredient-${i}`}
-                  >
-                    <View style={styles.flex}>
-                      <Text variant="body" numberOfLines={1}>
-                        {ing.food.name}
-                      </Text>
-                      <Text variant="meta" color="textSecondary" numberOfLines={1}>
-                        {portionLabel(ing.food, ing.quantity)} · {formatNumber(ing.amount, 0)} {ing.food.baseUnit}
-                      </Text>
-                    </View>
-                    {hideCalories ? null : (
-                      <Text variant="supportingStrong" tabular color={kcal === undefined ? 'textTertiary' : 'text'}>
-                        {kcal === undefined ? '–' : formatNumber(kcal)}
-                      </Text>
-                    )}
-                  </PressableScale>
-                </View>
-              );
-            })}
-          </Card>
-        ) : null}
+        {draft.ingredients.map((ing, i) => {
+          const kcal = scaleNutrients(ing.food.nutrientsPer100, ing.amount).energy_kcal;
+          return (
+            <Card
+              key={`${ing.food.foodId}-${i}`}
+              onPress={() => setEditing(i)}
+              accessibilityLabel={`${ing.food.name}, ${portionLabel(ing.food, ing.quantity)}. Edit amount`}
+              style={styles.ingredient}
+              testID={`ingredient-${i}`}
+            >
+              <View style={styles.flex}>
+                <Text variant="body" numberOfLines={1}>
+                  {ing.food.name}
+                </Text>
+                <Text variant="meta" color="textSecondary" numberOfLines={1}>
+                  {[portionLabel(ing.food, ing.quantity), hideCalories ? null : kcal === undefined ? 'calories not listed' : `${formatNumber(kcal)} kcal`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
+              <Text variant="supporting" color="textSecondary" tabular>
+                {formatNumber(ing.amount, 0)} {ing.food.baseUnit}
+              </Text>
+              <Text variant="supportingStrong" color="accentText">
+                Edit
+              </Text>
+            </Card>
+          );
+        })}
         <Button label="Add ingredients" icon={Plus} variant="secondary" onPress={addIngredients} testID="recipe-add-ingredient" />
         <Text variant="meta" color="textTertiary">
           {draft.ingredients.length} of {NUTRITION_LIMITS.maxRecipeIngredients} ingredients
@@ -268,13 +267,21 @@ function RecipeEditor({ recipe }: { recipe: Recipe | null }) {
       </View>
 
       {preview && perServing ? (
-        <Card style={styles.group} testID="recipe-preview">
-          <Text variant="cardTitle">Per serving</Text>
+        <View style={styles.preview} testID="recipe-preview">
+          <Text variant="bodyStrong" color="accentText">
+            {[
+              'Per serving',
+              hideCalories ? null : perServing.energy_kcal === undefined ? null : `${formatNumber(perServing.energy_kcal)} kcal`,
+              perServing.protein_g === undefined ? null : `${formatNumber(perServing.protein_g)} g protein`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
           <Text variant="supporting" color="textSecondary">
             {[
               `${formatNumber(preview.servingAmount, 0)} g`,
-              hideCalories ? null : perServing.energy_kcal === undefined ? 'calories not listed' : `${formatNumber(perServing.energy_kcal)} kcal`,
-              ...MACROS.map((m) => (perServing[m.key] === undefined ? null : `${formatNumber(perServing[m.key]!, 1)} g ${m.label.toLowerCase()}`)),
+              hideCalories ? null : perServing.energy_kcal === undefined ? 'calories not listed' : null,
+              ...MACROS.filter((m) => m.key !== 'protein_g').map((m) => (perServing[m.key] === undefined ? null : `${formatNumber(perServing[m.key]!, 1)} g ${m.label.toLowerCase()}`)),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -284,7 +291,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe | null }) {
               Liquids are counted as 1 ml = 1 g, which is close for water-based ingredients.
             </Text>
           ) : null}
-        </Card>
+        </View>
       ) : null}
 
       <View style={styles.group}>
@@ -408,11 +415,12 @@ function IngredientForm({
 
 const styles = StyleSheet.create({
   group: { gap: SPACING.sm },
-  twoCol: { flexDirection: 'row', gap: SPACING.md },
+  servingsCard: { gap: SPACING.xs, paddingVertical: SPACING.sm },
+  preview: { gap: SPACING.xxs },
   flex: { flex: 1, gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   servings: { minWidth: 72 },
-  ingredient: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touch + 8 },
+  ingredient: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm, minHeight: SIZES.touch + 8 },
   center: { alignSelf: 'center' },
   sheetBody: { gap: SPACING.md },
 });

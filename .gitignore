@@ -51,3 +51,4 @@ supabase/functions/.env
 coverage/
 test-results/
 playwright-report/
+/demo-review/

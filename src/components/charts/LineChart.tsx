@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { meterColors, type MeterTone } from '@/components/ui/controls';
 import { Text } from '@/components/ui/Text';
@@ -26,6 +26,11 @@ export interface LineChartProps {
   /** Privacy: draw the shape without any numbers. */
   hideValues?: boolean;
   reference?: { y: number; label: string } | null;
+  /**
+   * "area" draws the trend over a soft fill with no grid or dots, and shows the reading only while
+   * the chart is pressed, for charts on a tinted card whose headline already states the latest value.
+   */
+  variant?: 'line' | 'area';
   accessibilityLabel: string;
   testID?: string;
 }
@@ -47,14 +52,27 @@ function niceBounds(values: number[], reference: number | null): { min: number; 
  * Trend line over raw measurements. Press and drag to read any point; the latest point is shown
  * by default so the chart is readable without interaction.
  */
-export function LineChart({ points, formatY, tone = 'progress', height = 180, hideValues = false, reference = null, accessibilityLabel, testID }: LineChartProps) {
+export function LineChart({
+  points,
+  formatY,
+  tone = 'progress',
+  height = 180,
+  hideValues = false,
+  reference = null,
+  variant = 'line',
+  accessibilityLabel,
+  testID,
+}: LineChartProps) {
   const { colors } = useTheme();
   const { fill } = meterColors(tone, colors);
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  // SVG ids are global on the web, so each chart's gradient gets its own.
+  const gradientId = `line-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const area = variant === 'area';
 
   const sorted = [...points].sort((a, b) => a.x - b.x);
-  const active = sorted[selected ?? sorted.length - 1] ?? null;
+  const active = area && selected === null ? null : (sorted[selected ?? sorted.length - 1] ?? null);
   const { min, max } = niceBounds(
     sorted.flatMap((p) => [p.y, p.trend]),
     reference?.y ?? null,
@@ -67,6 +85,9 @@ export function LineChart({ points, formatY, tone = 'progress', height = 180, hi
   const sy = (y: number) => PAD.top + (1 - (y - min) / (max - min)) * innerH;
 
   const path = sorted.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.trend).toFixed(1)}`).join(' ');
+  const baseline = (height - PAD.bottom).toFixed(1);
+  const areaPath =
+    area && sorted.length > 1 ? `${path} L${sx(sorted[sorted.length - 1]!.x).toFixed(1)},${baseline} L${sx(sorted[0]!.x).toFixed(1)},${baseline} Z` : null;
 
   const selectAt = (e: GestureResponderEvent) => {
     if (sorted.length === 0 || width === 0) return;
@@ -83,25 +104,29 @@ export function LineChart({ points, formatY, tone = 'progress', height = 180, hi
     setSelected(best);
   };
 
+  const reading = active ? (
+    <>
+      <Text variant="meta" color="textSecondary">
+        {active.label}
+      </Text>
+      {hideValues ? null : (
+        <Text variant="supportingStrong" tabular>
+          {formatY(active.y)}
+          <Text variant="supporting" color="textSecondary">
+            {`  ·  trend ${formatY(active.trend)}`}
+          </Text>
+        </Text>
+      )}
+    </>
+  ) : null;
+
   return (
     <View testID={testID} style={styles.container}>
-      <View style={styles.readout} accessibilityLiveRegion="polite">
-        {active ? (
-          <>
-            <Text variant="meta" color="textSecondary">
-              {active.label}
-            </Text>
-            {hideValues ? null : (
-              <Text variant="supportingStrong" tabular>
-                {formatY(active.y)}
-                <Text variant="supporting" color="textSecondary">
-                  {`  ·  trend ${formatY(active.trend)}`}
-                </Text>
-              </Text>
-            )}
-          </>
-        ) : null}
-      </View>
+      {area ? null : (
+        <View style={styles.readout} accessibilityLiveRegion="polite">
+          {reading}
+        </View>
+      )}
       <View
         onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
         style={{ height }}
@@ -116,17 +141,30 @@ export function LineChart({ points, formatY, tone = 'progress', height = 180, hi
       >
         {width > 0 && sorted.length > 0 ? (
           <Svg width={width} height={height}>
-            {[0, 0.5, 1].map((t) => (
-              <Line
-                key={t}
-                x1={PAD.left}
-                x2={width - PAD.right}
-                y1={PAD.top + t * innerH}
-                y2={PAD.top + t * innerH}
-                stroke={colors.border}
-                strokeWidth={1}
-              />
-            ))}
+            {areaPath ? (
+              <>
+                <Defs>
+                  <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={fill} stopOpacity={0.4} />
+                    <Stop offset="1" stopColor={fill} stopOpacity={0} />
+                  </LinearGradient>
+                </Defs>
+                <Path d={areaPath} fill={`url(#${gradientId})`} />
+              </>
+            ) : null}
+            {area
+              ? null
+              : [0, 0.5, 1].map((t) => (
+                  <Line
+                    key={t}
+                    x1={PAD.left}
+                    x2={width - PAD.right}
+                    y1={PAD.top + t * innerH}
+                    y2={PAD.top + t * innerH}
+                    stroke={colors.border}
+                    strokeWidth={1}
+                  />
+                ))}
             {reference ? (
               <Line
                 x1={PAD.left}
@@ -138,10 +176,10 @@ export function LineChart({ points, formatY, tone = 'progress', height = 180, hi
                 strokeDasharray="5 5"
               />
             ) : null}
-            {sorted.map((p) => (
-              <Circle key={`d${p.x}`} cx={sx(p.x)} cy={sy(p.y)} r={4} fill={fill} opacity={0.35} />
-            ))}
-            {sorted.length > 1 ? <Path d={path} stroke={fill} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
+            {area ? null : sorted.map((p) => <Circle key={`d${p.x}`} cx={sx(p.x)} cy={sy(p.y)} r={4} fill={fill} opacity={0.35} />)}
+            {sorted.length > 1 ? (
+              <Path d={path} stroke={fill} strokeWidth={area ? 3 : 2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            ) : null}
             {active ? (
               <>
                 <Line x1={sx(active.x)} x2={sx(active.x)} y1={PAD.top} y2={height - PAD.bottom} stroke={colors.borderStrong} strokeWidth={1} />
@@ -149,6 +187,11 @@ export function LineChart({ points, formatY, tone = 'progress', height = 180, hi
               </>
             ) : null}
           </Svg>
+        ) : null}
+        {area && reading ? (
+          <View pointerEvents="none" style={[styles.overlay, { backgroundColor: colors.elevated }]} accessibilityLiveRegion="polite">
+            {reading}
+          </View>
         ) : null}
       </View>
       {reference && !hideValues ? (
@@ -173,5 +216,6 @@ export function LineChart({ points, formatY, tone = 'progress', height = 180, hi
 const styles = StyleSheet.create({
   container: { gap: SPACING.xs },
   readout: { minHeight: 38, justifyContent: 'flex-end' },
+  overlay: { position: 'absolute', top: 0, left: 0, paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xxs, borderRadius: 8 },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
 });

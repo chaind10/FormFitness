@@ -85,12 +85,11 @@ describe('contentSecurityPolicy', () => {
     expect(csp.get('script-src')).not.toContain('https://abc.supabase.co');
   });
 
-  it('allows food photos only from the Open Food Facts image hosts', () => {
+  it('loads images from no outside host: foods are drawn, avatars come from the API', () => {
     const img = directives(contentSecurityPolicy()).get('img-src') ?? [];
-    expect(img.filter((v) => v.startsWith('https://'))).toEqual([
-      'https://images.openfoodfacts.org',
-      'https://static.openfoodfacts.org',
-    ]);
+    expect(img).toEqual(["'self'", 'data:', 'blob:']);
+    const withApi = directives(contentSecurityPolicy({ supabaseUrl: 'https://abc.supabase.co' })).get('img-src') ?? [];
+    expect(withApi.filter((v) => v.startsWith('https://'))).toEqual(['https://abc.supabase.co']);
   });
 
   it('refuses to build a policy for an insecure API', () => {

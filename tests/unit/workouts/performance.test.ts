@@ -2,6 +2,7 @@ import {
   computeBests,
   detectPersonalRecords,
   estimateOneRepMax,
+  setGroupShares,
   setVolumeKg,
   suggestProgression,
   summarizeSession,
@@ -68,6 +69,14 @@ describe('summarizeSession', () => {
     expect(summary.muscleSets.lats).toBe(2);
     expect(summary.muscleSets.quads).toBeUndefined(); // cardio excluded
     expect(summary.muscleSets.side_delts).toBeUndefined(); // skipped excluded
+    // Each set counts once per group: a pull-up trains the back (lats, upper back) once, not 1.5 times.
+    expect(summary.groupSets).toEqual({ chest: 2, back: 2, shoulders: 1, arms: 2, core: 1, legs: 0.5 });
+  });
+
+  it('gives each muscle group 1 for a primary muscle, otherwise 0.5 for a secondary one', () => {
+    expect(setGroupShares(['quads', 'glutes'], ['hamstrings', 'adductors', 'lower_back', 'abs'])).toEqual({ legs: 1, back: 0.5, core: 0.5 });
+    expect(setGroupShares(['lats'], ['upper_back', 'biceps'])).toEqual({ back: 1, arms: 0.5 });
+    expect(setGroupShares([], [])).toEqual({});
   });
 
   it('handles an empty or still-running session', () => {

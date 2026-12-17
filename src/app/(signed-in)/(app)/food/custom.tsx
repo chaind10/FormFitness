@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch, type Control } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { useDialog } from '@/components/ui/Dialog';
 import { ErrorState, LoadingState } from '@/components/ui/display';
 import { InlineAlert } from '@/components/ui/InlineAlert';
@@ -15,32 +16,52 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
-import { customFoodFormFrom, CustomFoodFormSchema, formToInput, OPTIONAL_NUTRIENT_FIELDS, type CustomFoodForm } from '@/features/nutrition/custom-food-form';
+import { foodArtFor } from '@/features/nutrition/art/food-art';
+import { FoodArt } from '@/features/nutrition/components/FoodArt';
+import { customFoodFormFrom, customFoodFormFromItem, CustomFoodFormSchema, formToInput, OPTIONAL_NUTRIENT_FIELDS, type CustomFoodForm } from '@/features/nutrition/custom-food-form';
 import { useCustomFood, useRemoveCustomFood, useSaveCustomFood } from '@/features/nutrition/hooks';
+import { FOOD_ID_RE, useFoodItem } from '@/features/nutrition/resolve';
 import { energyMismatchWarning, type CustomFoodInput } from '@/features/nutrition/schemas';
 import type { CustomFoodRecord } from '@/features/nutrition/types';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { SPACING } from '@/theme/tokens';
 import { friendlyError } from '@/utils/errors';
 
-type Params = { id?: string; barcode?: string; meal?: string; day?: string };
+type Params = { id?: string; barcode?: string; meal?: string; day?: string; copy?: string; serving?: string };
 
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+/** Only database foods are copied; your own foods and recipes are edited instead. */
+const COPYABLE = /^(usda|off|bundled):/;
 const BARCODE_PARAM_RE = /^\d{6,14}$/;
 
 export default function CustomFoodScreen() {
   const params = useLocalSearchParams<Params>();
   const id = typeof params.id === 'string' && ID_RE.test(params.id) ? params.id : undefined;
   const existing = useCustomFood(id);
+  // "Save as custom food" from a database food: start from its values.
+  const copyId = !id && typeof params.copy === 'string' && FOOD_ID_RE.test(params.copy) && COPYABLE.test(params.copy) ? params.copy : undefined;
+  const copied = useFoodItem(copyId);
 
   if (params.id !== undefined && !id) {
     return <Missing />;
+  }
+  if (copyId) {
+    if (copied.isPending) {
+      return (
+        <Screen>
+          <ScreenHeader title="Create a food." back backLabel="Back" />
+          <LoadingState />
+        </Screen>
+      );
+    }
+    const item = copied.data?.item;
+    if (item) return <CustomFoodEditor key={copyId} record={null} initial={customFoodFormFromItem(item, typeof params.serving === 'string' ? params.serving : null)} params={params} />;
   }
   if (id) {
     if (existing.isPending) {
       return (
         <Screen>
-          <ScreenHeader title="Edit food" back />
+          <ScreenHeader title="Edit food." back backLabel="Back" />
           <LoadingState />
         </Screen>
       );
@@ -55,19 +76,19 @@ export default function CustomFoodScreen() {
 function Missing() {
   return (
     <Screen>
-      <ScreenHeader title="Edit food" back />
+      <ScreenHeader title="Edit food." back backLabel="Back" />
       <ErrorState title="Food not found" message="It may have been deleted on another device." />
     </Screen>
   );
 }
 
-function CustomFoodEditor({ record, params }: { record: CustomFoodRecord | null; params: Params }) {
+function CustomFoodEditor({ record, initial = null, params }: { record: CustomFoodRecord | null; initial?: CustomFoodForm | null; params: Params }) {
   const save = useSaveCustomFood();
   const remove = useRemoveCustomFood();
   const toast = useToast();
   const dialog = useDialog();
   const scannedBarcode = typeof params.barcode === 'string' && BARCODE_PARAM_RE.test(params.barcode) ? params.barcode : null;
-  const defaults = customFoodFormFrom(record, scannedBarcode);
+  const defaults = initial ?? customFoodFormFrom(record, scannedBarcode);
   const form = useForm<CustomFoodForm, unknown, CustomFoodInput>({
     resolver: zodResolver(CustomFoodFormSchema),
     defaultValues: defaults,
@@ -80,6 +101,7 @@ function CustomFoodEditor({ record, params }: { record: CustomFoodRecord | null;
 
   const watched = useWatch({ control: form.control });
   const baseUnit = watched.baseUnit ?? 'g';
+  const art = foodArtFor(watched.name ?? '');
   const energyUnit = watched.energyUnit ?? 'kcal';
   const preview = formToInput({ ...defaults, ...watched } as CustomFoodForm);
   const mismatch =
@@ -101,7 +123,8 @@ function CustomFoodEditor({ record, params }: { record: CustomFoodRecord | null;
         toast.show(record ? 'Food updated. Past diary entries keep their values.' : 'Food created.', { tone: 'success' });
         const logParams = typeof params.meal === 'string' || typeof params.day === 'string';
         if (!record && logParams) {
-          router.replace({ pathname: '/food/[id]', params: { id: `custom:${saved.id}`, ...(params.meal ? { meal: params.meal } : {}), ...(params.day ? { day: params.day } : {}) } });
+          // A copy of a database food: the entry it came from is behind this screen, and closes with it once the copy is logged.
+          router.replace({ pathname: '/food/[id]', params: { id: `custom:${saved.id}`, ...(params.meal ? { meal: params.meal } : {}), ...(params.day ? { day: params.day } : {}), ...(params.copy ? { from: 'copy' } : {}) } });
         } else if (router.canGoBack()) router.back();
         else router.replace('/nutrition');
       } catch (e) {
@@ -140,7 +163,7 @@ function CustomFoodEditor({ record, params }: { record: CustomFoodRecord | null;
       testID="custom-food"
       footer={
         <Button
-          label={record ? 'Save changes' : 'Create food'}
+          label={record ? 'Save changes' : 'Save custom food'}
           fullWidth
           loading={form.formState.isSubmitting}
           onPress={() => void onSubmit()}
@@ -148,8 +171,31 @@ function CustomFoodEditor({ record, params }: { record: CustomFoodRecord | null;
         />
       }
     >
-      <ScreenHeader title={record ? 'Edit food' : 'New food'} subtitle="Copy the values from the nutrition label." back />
+      <ScreenHeader
+        title={record ? 'Edit food.' : 'Create a food.'}
+        subtitle={
+          record
+            ? 'Past diary entries keep the values they were logged with.'
+            : initial
+              ? 'Copied from the food database. Change anything that differs on your label.'
+              : 'Add nutrition from a food label or your own estimate.'
+        }
+        back
+        backLabel="Back"
+      />
       {formError ? <InlineAlert message={formError} testID="custom-food-error" /> : null}
+
+      <Card tone="accent" style={styles.picture} testID="food-picture">
+        <FoodArt kind={art} size={72} />
+        <View style={styles.pictureText}>
+          <Text variant="bodyStrong" color="accentText">
+            {art === 'plate' && !(watched.name ?? '').trim() ? 'A picture for your food' : 'Your food’s picture'}
+          </Text>
+          <Text variant="supporting" color="textSecondary">
+            FORM draws one to match the name, so there’s no photo to take or store.
+          </Text>
+        </View>
+      </Card>
 
       <Group title="Food">
         <Field control={form.control} name="name" label="Name" placeholder="e.g. Protein bar, chocolate" maxLength={120} autoCapitalize="sentences" testID="food-name" />
@@ -318,6 +364,8 @@ function Field({
 }
 
 const styles = StyleSheet.create({
+  picture: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  pictureText: { flex: 1, gap: 2 },
   group: { gap: SPACING.md },
   toggle: { alignSelf: 'flex-start' },
 });

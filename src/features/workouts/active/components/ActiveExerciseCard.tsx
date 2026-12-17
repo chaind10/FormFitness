@@ -8,6 +8,7 @@ import { NumberField } from '@/components/ui/NumberField';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import type { TrackingType } from '@/features/exercises/types';
+import { goalSummary, nextSetKind, previousSummary, SET_KIND_CYCLE, SET_KIND_LABELS, setKind } from '@/features/workouts/active/focus';
 import { suggestionFor, type SetSuggestion } from '@/features/workouts/active/suggestions';
 import { DistanceInput, DurationInput, WeightInput, weightDisplay } from '@/features/workouts/components/MeasureInputs';
 import { targetLabels } from '@/features/workouts/components/RoutineExerciseEditor';
@@ -30,6 +31,8 @@ export interface ActiveExerciseCallbacks {
   onUseProgression: (exerciseId: string, suggestion: ProgressionSuggestion) => void;
   onUnskip: (exerciseId: string) => void;
   onOpenRest: (exerciseId: string) => void;
+  /** Focus layout: steps the set through Normal, Drop, Failure and Warmup. */
+  onCycleType?: (exerciseId: string, set: WorkoutSet, next: ReturnType<typeof nextSetKind>) => void;
 }
 
 export interface ActiveExerciseCardProps extends ActiveExerciseCallbacks {
@@ -38,6 +41,11 @@ export interface ActiveExerciseCardProps extends ActiveExerciseCallbacks {
   supersetLabel: string | null;
   system: UnitSystem;
   defaultRestSeconds: number;
+  /**
+   * "list": a card per exercise with its name, rest and last time's sets (the list view).
+   * "focus": just the "Log your sets" table of the focused view, with a TYPE column.
+   */
+  layout?: 'list' | 'focus';
 }
 
 function previousText(set: WorkoutSet, tracking: TrackingType, system: UnitSystem): string {
@@ -72,7 +80,7 @@ function effortText(set: WorkoutSet): string | null {
 }
 
 export const ActiveExerciseCard = memo(function ActiveExerciseCard(props: ActiveExerciseCardProps) {
-  const { exercise, focused, supersetLabel, system, defaultRestSeconds } = props;
+  const { exercise, focused, supersetLabel, system, defaultRestSeconds, layout = 'list' } = props;
   const { colors } = useTheme();
   const history = useExerciseSessions(exercise.exerciseId, 3);
   const previous = useMemo(() => previousPerformance(history.data ?? [], exercise.exerciseId), [history.data, exercise.exerciseId]);
@@ -83,8 +91,8 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard(props: Active
   const doneCount = exercise.sets.filter((s) => s.completedAt !== null).length;
   const rest = exercise.restSeconds ?? defaultRestSeconds;
 
-  const progression = useMemo(() => {
-    if (previousDone.length === 0 || pendingEmpty === 0) return null;
+  const suggested = useMemo(() => {
+    if (previousDone.length === 0) return null;
     const firstTarget = exercise.targets.find((t) => t.setType !== 'warmup');
     return suggestProgression({
       previousSets: previousDone,
@@ -93,7 +101,9 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard(props: Active
       repsMax: firstTarget?.repsMax ?? null,
       incrementKg: weightIncrementKg(system),
     });
-  }, [previousDone, pendingEmpty, exercise.targets, tracking, system]);
+  }, [previousDone, exercise.targets, tracking, system]);
+  // Offered as a fill-in only while there are empty sets to fill.
+  const progression = pendingEmpty > 0 ? suggested : null;
 
   if (exercise.skipped) {
     return (
@@ -105,6 +115,116 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard(props: Active
           </Text>
           <Badge label="Skipped" />
           <IconButton icon={Undo2} accessibilityLabel={`Unskip ${exercise.snapshot.name}`} onPress={() => props.onUnskip(exercise.id)} testID={`unskip-${exercise.id}`} />
+        </View>
+      </View>
+    );
+  }
+
+  const rows = exercise.sets.map((set, i) => (
+    <SetRow
+      key={set.id}
+      exerciseId={exercise.id}
+      exerciseName={exercise.snapshot.name}
+      set={set}
+      label={labels[i] ?? String(i + 1)}
+      tracking={tracking}
+      system={system}
+      suggestion={suggestionFor(exercise, i, previous)}
+      previousSet={previousForIndex(exercise.sets, i, previousDone)}
+      layout={layout}
+      onOpenSet={props.onOpenSet}
+      onToggleSet={props.onToggleSet}
+      onChangeSet={props.onChangeSet}
+      onCycleType={props.onCycleType}
+    />
+  ));
+
+  if (layout === 'focus') {
+    const previousText = previousSummary(previousDone, tracking, system);
+    const goalText = goalSummary(exercise, suggested, system);
+    const canCopy = previousDone.length > 0 && pendingEmpty > 0;
+    return (
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.surface }]} testID={`active-exercise-${exercise.id}`}>
+        <Text variant="section">Log your sets</Text>
+        {previousText || goalText ? (
+          <View style={styles.summary}>
+            {previousText ? (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Previous: ${previousText}`}
+                accessibilityHint={canCopy ? 'Fills the empty sets with last time’s values' : undefined}
+                aria-disabled={!canCopy}
+                disabled={!canCopy}
+                onPress={() => props.onCopyPrevious(exercise.id, previousDone)}
+                pressedScale={1}
+                pressedOverlay={canCopy}
+                style={styles.summaryItem}
+                testID={`copy-previous-${exercise.id}`}
+              >
+                <Text variant="supporting" color="textSecondary" tabular>
+                  Previous: {previousText}
+                </Text>
+              </PressableScale>
+            ) : null}
+            {goalText ? (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Goal: ${goalText}`}
+                accessibilityHint={progression ? 'Fills the empty sets with this goal' : undefined}
+                aria-disabled={!progression}
+                disabled={!progression}
+                onPress={() => {
+                  if (progression) props.onUseProgression(exercise.id, progression);
+                }}
+                pressedScale={1}
+                pressedOverlay={progression !== null}
+                style={[styles.summaryItem, styles.goal]}
+                testID={`progression-${exercise.id}`}
+              >
+                <Text variant="supportingStrong" color="accentText" tabular align="right">
+                  Goal: {goalText}
+                </Text>
+              </PressableScale>
+            ) : null}
+          </View>
+        ) : null}
+        {exercise.notes ? (
+          <View style={styles.inline}>
+            <StickyNote size={14} color={colors.textTertiary} />
+            <Text variant="supporting" color="textSecondary" style={styles.flex}>
+              {exercise.notes}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.table}>
+          <View style={styles.row}>
+            <Text variant="meta" color="textTertiary" style={styles.setCol} align="center">
+              SET
+            </Text>
+            {columnTitles(tracking, system).map((c) => (
+              <Text key={c} variant="meta" color="textTertiary" align="center" style={c === 'TIME' ? styles.timeCol : styles.valueCol}>
+                {c}
+              </Text>
+            ))}
+            <Text variant="meta" color="textTertiary" align="center" style={styles.typeCol}>
+              TYPE
+            </Text>
+            <Text variant="meta" color="textTertiary" align="center" style={styles.checkCol}>
+              DONE
+            </Text>
+          </View>
+          {rows}
+        </View>
+        <View style={styles.focusFooter}>
+          <PressableScale accessibilityRole="button" accessibilityLabel={`Add a set to ${exercise.snapshot.name}`} onPress={() => props.onAddSet(exercise.id)} style={styles.addSetLeft} testID={`add-set-${exercise.id}`}>
+            <Plus size={SIZES.iconSm} color={colors.accentText} />
+            <Text variant="supportingStrong" color="accentText">
+              Add set
+            </Text>
+          </PressableScale>
+          <Text variant="meta" color="textTertiary" numberOfLines={1} style={styles.legend} accessibilityElementsHidden importantForAccessibility="no">
+            {SET_KIND_CYCLE.map((k) => SET_KIND_LABELS[k]).join(' / ')}
+          </Text>
         </View>
       </View>
     );
@@ -198,22 +318,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard(props: Active
           ))}
           <View style={styles.checkCol} />
         </View>
-        {exercise.sets.map((set, i) => (
-          <SetRow
-            key={set.id}
-            exerciseId={exercise.id}
-            exerciseName={exercise.snapshot.name}
-            set={set}
-            label={labels[i] ?? String(i + 1)}
-            tracking={tracking}
-            system={system}
-            suggestion={suggestionFor(exercise, i, previous)}
-            previousSet={previousForIndex(exercise.sets, i, previousDone)}
-            onOpenSet={props.onOpenSet}
-            onToggleSet={props.onToggleSet}
-            onChangeSet={props.onChangeSet}
-          />
-        ))}
+        {rows}
       </View>
 
       <PressableScale accessibilityRole="button" accessibilityLabel={`Add a set to ${exercise.snapshot.name}`} onPress={() => props.onAddSet(exercise.id)} style={styles.addSet} testID={`add-set-${exercise.id}`}>
@@ -270,18 +375,21 @@ interface SetRowProps {
   system: UnitSystem;
   suggestion: SetSuggestion;
   previousSet: WorkoutSet | null;
+  layout: 'list' | 'focus';
   onOpenSet: ActiveExerciseCallbacks['onOpenSet'];
   onToggleSet: ActiveExerciseCallbacks['onToggleSet'];
   onChangeSet: ActiveExerciseCallbacks['onChangeSet'];
+  onCycleType: ActiveExerciseCallbacks['onCycleType'];
 }
 
-const SetRow = memo(function SetRow({ exerciseId, exerciseName, set, label, tracking, system, suggestion, previousSet, onOpenSet, onToggleSet, onChangeSet }: SetRowProps) {
+const SetRow = memo(function SetRow({ exerciseId, exerciseName, set, label, tracking, system, suggestion, previousSet, layout, onOpenSet, onToggleSet, onChangeSet, onCycleType }: SetRowProps) {
   const { colors } = useTheme();
   const done = set.completedAt !== null;
   const change = (patch: Partial<WorkoutSet>) => onChangeSet(exerciseId, set.id, patch);
   const name = `${exerciseName}, set ${label}`;
   const effort = effortText(set);
   const warm = set.setType === 'warmup';
+  const kind = setKind(set);
 
   const reps = (
     <NumberField
@@ -386,21 +494,37 @@ const SetRow = memo(function SetRow({ exerciseId, exerciseName, set, label, trac
             {label}
           </Text>
         </PressableScale>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={previousSet ? `Last time: ${previousText(previousSet, tracking, system)}. Use these values` : 'No previous set'}
-          disabled={!previousSet || done}
-          onPress={fillPrevious}
-          style={styles.prevCol}
-        >
-          <Text variant="meta" color="textTertiary" numberOfLines={1} tabular>
-            {previousSet ? previousText(previousSet, tracking, system) : '—'}
-          </Text>
-        </PressableScale>
+        {layout === 'list' ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={previousSet ? `Last time: ${previousText(previousSet, tracking, system)}. Use these values` : 'No previous set'}
+            disabled={!previousSet || done}
+            onPress={fillPrevious}
+            style={styles.prevCol}
+          >
+            <Text variant="meta" color="textTertiary" numberOfLines={1} tabular>
+              {previousSet ? previousText(previousSet, tracking, system) : '—'}
+            </Text>
+          </PressableScale>
+        ) : null}
         {inputs}
+        {layout === 'focus' ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, type: ${SET_KIND_LABELS[kind]}. Change type`}
+            accessibilityHint="Steps through normal, drop, failure and warm-up"
+            onPress={() => onCycleType?.(exerciseId, set, nextSetKind(set))}
+            style={[styles.typeCol, styles.typePill, { backgroundColor: colors.elevated }]}
+            testID={`set-${set.id}-type`}
+          >
+            <Text variant="meta" weight="bold" color={warm ? 'motivationText' : 'text'} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+              {SET_KIND_LABELS[kind]}
+            </Text>
+          </PressableScale>
+        ) : null}
         <PressableScale
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
+          aria-checked={done}
           accessibilityLabel={done ? `${name} done. Mark as not done` : `Mark ${name} done`}
           onPress={() => onToggleSet(exerciseId, set, suggestion)}
           style={[styles.checkCol, styles.check, { backgroundColor: done ? colors.accent : colors.elevated }]}
@@ -445,6 +569,14 @@ const styles = StyleSheet.create({
   valueCol: { flex: 1 },
   timeCol: { flex: 1.7 },
   checkCol: { width: SIZES.touch },
+  typeCol: { width: 68 },
+  typePill: { minHeight: SIZES.touch, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: SPACING.sm, rowGap: 2 },
+  summaryItem: { minHeight: 32, justifyContent: 'center' },
+  goal: { flexShrink: 1, marginLeft: 'auto' },
+  focusFooter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: -SPACING.xs },
+  addSetLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs, minHeight: SIZES.touch, paddingRight: SPACING.xs },
+  legend: { flex: 1, textAlign: 'right' },
   check: { height: SIZES.touch, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
   effort: { paddingLeft: 42, paddingBottom: SPACING.xxs, gap: 2 },
   addSet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xxs, minHeight: SIZES.touch, marginBottom: -SPACING.xs },

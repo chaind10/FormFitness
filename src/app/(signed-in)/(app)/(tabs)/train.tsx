@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Copy, Dumbbell, LayoutTemplate, Library, Pencil, Play, Plus, Trash2 } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Copy, Dumbbell, History, LayoutTemplate, Pencil, Play, Plus, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,16 +8,17 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useDialog } from '@/components/ui/Dialog';
 import { Divider, EmptyState, ErrorState, ListRow, Skeleton } from '@/components/ui/display';
-import { IconButton } from '@/components/ui/IconButton';
 import { ReorderableList } from '@/components/ui/ReorderableList';
 import { Screen } from '@/components/ui/Screen';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
 import { useToast } from '@/components/ui/Toast';
 import { TabHeader } from '@/features/app-shell/TabHeader';
+import { dayStartIso, routineForToday } from '@/features/dashboard/useDashboardData';
 import { useProfile } from '@/features/profile/hooks';
+import { sessionDayKey } from '@/features/progress/logic/progress';
 import { useStartWorkout } from '@/features/workouts/active/useStartWorkout';
-import { HistoryList } from '@/features/workouts/components/HistoryList';
+import { ProgramCard } from '@/features/workouts/components/ProgramCard';
+import { ProgramsSheet } from '@/features/workouts/components/ProgramsSheet';
 import { ROUTINE_ROW_HEIGHT, RoutineCard, routineStats } from '@/features/workouts/components/RoutineCard';
 import { TemplatesSheet } from '@/features/workouts/components/TemplatesSheet';
 import {
@@ -28,21 +29,18 @@ import {
   useRoutines,
   useSessions,
 } from '@/features/workouts/hooks';
+import { currentPlan, doneToday, nextPlanned } from '@/features/workouts/programs';
 import type { Routine } from '@/features/workouts/types';
 import { useData } from '@/services/data/DataProvider';
 import { SPACING } from '@/theme/tokens';
-
-const HISTORY_PAGE = 20;
-type Segment = 'routines' | 'history';
+import { toDayKey } from '@/utils/dates';
 
 export default function TrainScreen() {
   const profile = useProfile();
   const routines = useRoutines();
   const all = useRoutines({ includeArchived: true });
-  const [segment, setSegment] = useState<Segment>('routines');
-  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
-  // One extra row tells us whether there is an older page.
-  const sessions = useSessions({ limit: historyLimit + 1 }, { keepPrevious: true });
+  const [today, setToday] = useState(toDayKey());
+  const todaysSessions = useSessions({ from: dayStartIso(today) });
   const start = useStartWorkout();
   const reorder = useReorderRoutines();
   const duplicate = useDuplicateRoutine();
@@ -53,13 +51,13 @@ export default function TrainScreen() {
   const { syncNow } = useData();
   const [menuFor, setMenuFor] = useState<Routine | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [programsOpen, setProgramsOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // Optimistic order while a drag is being saved; ignored once the saved list changes.
   const [pendingOrder, setPendingOrder] = useState<{ base: string; ids: string[] } | null>(null);
 
   const weekStartsOn = profile.data?.weekStartsOn ?? 1;
-  const unitSystem = profile.data?.unitSystem ?? 'metric';
   const list = useMemo(() => routines.data ?? [], [routines.data]);
   const signature = list.map((r) => r.id).join('|');
   const ordered = useMemo(() => {
@@ -69,11 +67,17 @@ export default function TrainScreen() {
   }, [list, pendingOrder, signature]);
   const archived = (all.data ?? []).filter((r) => r.archivedAt !== null);
 
+  const sessionsToday = (todaysSessions.data ?? []).filter((s) => sessionDayKey(s) === today);
+  const plan = currentPlan(list, weekStartsOn);
+  const todaysRoutine = routineForToday(list, sessionsToday, today);
+  const finishedToday = plan ? plan.routines.some((r) => doneToday(r, sessionsToday)) : false;
+
   const refresh = async () => {
     setRefreshing(true);
+    setToday(toDayKey());
     try {
       await syncNow();
-      await Promise.all([routines.refetch(), all.refetch(), sessions.refetch()]);
+      await Promise.all([routines.refetch(), all.refetch(), todaysSessions.refetch()]);
     } finally {
       setRefreshing(false);
     }
@@ -151,122 +155,113 @@ export default function TrainScreen() {
           { key: 'delete', label: 'Delete', icon: Trash2, destructive: true, onPress: () => void confirmDelete(routine) },
         ];
 
-  const history = sessions.data ?? [];
-  const hasMore = history.length > historyLimit;
-
   return (
-    <Screen insetBottom={false} tabRoot refreshing={refreshing} onRefresh={() => void refresh()} testID="train-screen">
-      <TabHeader
-        title="Train"
-        actions={<IconButton icon={Library} accessibilityLabel="Exercise library" onPress={() => router.push('/exercises')} testID="open-library" />}
-      />
+    <Screen insetBottom={false} tabRoot refreshing={refreshing} onRefresh={() => void refresh()} contentStyle={styles.content} testID="train-screen">
+      <TabHeader title="Train." subtitle="Your routines, your pace." />
 
-      {start.active ? (
-        <Button label={`Continue ${start.active.name}`} icon={Play} onPress={start.resume} testID="continue-workout" />
+      {routines.isPending ? (
+        <Skeleton height={168} radius={16} />
       ) : (
-        <Button label="Start an empty workout" icon={Plus} onPress={() => void start.startEmpty()} testID="start-empty" />
+        <ProgramCard
+          plan={plan}
+          todaysRoutine={todaysRoutine}
+          doneToday={finishedToday}
+          next={nextPlanned(list, today)}
+          today={today}
+          experienceLevel={profile.data?.experienceLevel ?? null}
+          onChoose={() => setProgramsOpen(true)}
+        />
       )}
 
-      <SegmentedControl
-        accessibilityLabel="Show routines or history"
-        value={segment}
-        onChange={setSegment}
-        options={[
-          { value: 'routines', label: 'Routines' },
-          { value: 'history', label: 'History' },
-        ]}
-        testID="train-segment"
-      />
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text variant="section" style={styles.flex}>
+            My routines
+          </Text>
+          <Button label="New routine" icon={Plus} variant="ghost" size="compact" onPress={() => router.push('/routine/new')} style={styles.headerAction} testID="new-routine" />
+        </View>
 
-      {segment === 'routines' ? (
-        <View style={styles.section}>
-          <View style={styles.actionsRow}>
-            <Button label="New routine" icon={Plus} variant="secondary" size="compact" onPress={() => router.push('/routine/new')} style={styles.flex} testID="new-routine" />
-            <Button label="Templates" icon={LayoutTemplate} variant="outline" size="compact" onPress={() => setTemplatesOpen(true)} style={styles.flex} testID="open-templates" />
+        {routines.isError ? (
+          <ErrorState message="Your routines could not be loaded." onRetry={() => void routines.refetch()} />
+        ) : routines.isPending ? (
+          <View style={styles.section}>
+            <Skeleton height={ROUTINE_ROW_HEIGHT} radius={16} />
+            <Skeleton height={ROUTINE_ROW_HEIGHT} radius={16} />
           </View>
-
-          {routines.isError ? (
-            <ErrorState message="Your routines could not be loaded." onRetry={() => void routines.refetch()} />
-          ) : routines.isPending ? (
-            <View style={styles.section}>
-              <Skeleton height={ROUTINE_ROW_HEIGHT} radius={16} />
-              <Skeleton height={ROUTINE_ROW_HEIGHT} radius={16} />
-            </View>
-          ) : ordered.length === 0 ? (
+        ) : ordered.length === 0 ? (
+          <Card>
             <EmptyState
               icon={Dumbbell}
               title="No routines yet"
-              message="Save the workouts you repeat, or start from a template and make it yours."
+              message="Choose a program above, start from a template, or build your own."
               actionLabel="Browse templates"
               onAction={() => setTemplatesOpen(true)}
+              compact
               testID="routines-empty"
             />
-          ) : (
-            <>
-              {ordered.length > 1 ? (
-                <Text variant="meta" color="textTertiary">
-                  Press and hold the handle to reorder.
-                </Text>
-              ) : null}
-              <ReorderableList
-                items={ordered}
-                keyOf={(r) => r.id}
-                labelOf={(r) => r.name}
-                rowHeight={ROUTINE_ROW_HEIGHT}
-                onReorder={onReorder}
-                renderItem={(routine, _index, handle) => (
-                  <RoutineCard
-                    routine={routine}
-                    weekStartsOn={weekStartsOn}
-                    handle={ordered.length > 1 ? handle : <View style={styles.noHandle} />}
-                    onOpen={() => router.push(`/routine/${routine.id}`)}
-                    onStart={() => void start.startRoutine(routine)}
-                    onMore={() => setMenuFor(routine)}
-                  />
-                )}
-                testID="routine-list"
-              />
-            </>
-          )}
+          </Card>
+        ) : (
+          <>
+            <ReorderableList
+              items={ordered}
+              keyOf={(r) => r.id}
+              labelOf={(r) => r.name}
+              rowHeight={ROUTINE_ROW_HEIGHT}
+              onReorder={onReorder}
+              renderItem={(routine, _index, handle) => (
+                <RoutineCard
+                  routine={routine}
+                  weekStartsOn={weekStartsOn}
+                  handle={ordered.length > 1 ? handle : <View style={styles.noHandle} />}
+                  onOpen={() => router.push(`/routine/${routine.id}`)}
+                  onMore={() => setMenuFor(routine)}
+                />
+              )}
+              testID="routine-list"
+            />
+            {ordered.length > 1 ? (
+              <Text variant="meta" color="textTertiary">
+                Press and hold a handle to reorder.
+              </Text>
+            ) : null}
+          </>
+        )}
+      </View>
 
-          {archived.length > 0 ? (
-            <View style={styles.section}>
-              <Button
-                label={`${showArchived ? 'Hide' : 'Show'} archived (${archived.length})`}
-                icon={showArchived ? ChevronUp : ChevronDown}
-                variant="ghost"
-                size="compact"
-                onPress={() => setShowArchived((v) => !v)}
-                style={styles.center}
-                testID="toggle-archived"
-              />
-              {showArchived ? (
-                <Card padded={false}>
-                  {archived.map((r, i) => (
-                    <View key={r.id}>
-                      {i > 0 ? <Divider inset={SPACING.md} /> : null}
-                      <ListRow title={r.name} subtitle={routineStats(r)} icon={Archive} onPress={() => setMenuFor(r)} testID={`archived-${r.id}`} />
-                    </View>
-                  ))}
-                </Card>
-              ) : null}
+      <Button label="Explore exercise library" fullWidth onPress={() => router.push('/exercises')} testID="open-library" />
+
+      <Card padded={false}>
+        <ListRow title="Start an empty workout" subtitle="Add exercises as you go." icon={Plus} iconTone="accent" onPress={() => void start.startEmpty()} testID="start-empty" />
+        <Divider inset={SPACING.md} />
+        <ListRow title="Starter routines" subtitle="Add one ready-made workout." icon={LayoutTemplate} onPress={() => setTemplatesOpen(true)} testID="open-templates" />
+        <Divider inset={SPACING.md} />
+        <ListRow title="Workout history" subtitle="Every workout you've finished." icon={History} onPress={() => router.push('/workout/history')} testID="open-history" />
+        {archived.length > 0 ? (
+          <>
+            <Divider inset={SPACING.md} />
+            <ListRow
+              title={`Archived routines (${archived.length})`}
+              icon={Archive}
+              value={showArchived ? 'Hide' : 'Show'}
+              chevron={false}
+              onPress={() => setShowArchived((v) => !v)}
+              accessibilityHint={showArchived ? 'Hides archived routines' : 'Shows archived routines'}
+              testID="toggle-archived"
+            />
+          </>
+        ) : null}
+      </Card>
+
+      {showArchived && archived.length > 0 ? (
+        <Card padded={false}>
+          {archived.map((r, i) => (
+            <View key={r.id}>
+              {i > 0 ? <Divider inset={SPACING.md} /> : null}
+              <ListRow title={r.name} subtitle={routineStats(r)} icon={Archive} onPress={() => setMenuFor(r)} testID={`archived-${r.id}`} />
             </View>
-          ) : null}
-        </View>
-      ) : sessions.isError ? (
-        <ErrorState message="Your workout history could not be loaded." onRetry={() => void sessions.refetch()} />
-      ) : sessions.isPending ? (
-        <Skeleton height={220} radius={16} />
-      ) : (
-        <HistoryList
-          sessions={history.slice(0, historyLimit)}
-          unitSystem={unitSystem}
-          weekStartsOn={weekStartsOn}
-          canLoadMore={hasMore}
-          loadingMore={sessions.isPlaceholderData}
-          onLoadMore={() => setHistoryLimit((n) => n + HISTORY_PAGE)}
-        />
-      )}
+          ))}
+        </Card>
+      ) : null}
 
       <ActionSheet
         visible={menuFor !== null}
@@ -277,14 +272,22 @@ export default function TrainScreen() {
         testID="routine-menu"
       />
       <TemplatesSheet visible={templatesOpen} onClose={() => setTemplatesOpen(false)} available={profile.data?.equipment ?? []} />
+      <ProgramsSheet
+        visible={programsOpen}
+        onClose={() => setProgramsOpen(false)}
+        available={profile.data?.equipment ?? []}
+        current={plan}
+        weekStartsOn={weekStartsOn}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: SPACING.md },
-  actionsRow: { flexDirection: 'row', gap: SPACING.sm },
+  content: { gap: SPACING.lg },
+  section: { gap: SPACING.sm },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
+  headerAction: { minWidth: 0, paddingHorizontal: SPACING.xs, marginRight: -SPACING.xs },
   flex: { flex: 1 },
-  center: { alignSelf: 'center' },
   noHandle: { width: SPACING.sm },
 });

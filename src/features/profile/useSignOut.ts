@@ -20,15 +20,23 @@ export interface SignOutOptions {
  * account is deleted afterwards, and reminders stop.
  */
 export function useSignOut() {
+  const activeSession = useActiveWorkout((s) => s.session);
+  return useSignOutFlow(Boolean(activeSession));
+}
+
+/**
+ * The sign-out flow for screens outside the app's workout provider, such as onboarding, where no
+ * workout can be in progress yet. Everything else is the same as useSignOut.
+ */
+export function useSignOutFlow(workoutInProgress = false) {
   const data = useData();
   const dialog = useDialog();
   const toast = useToast();
-  const activeSession = useActiveWorkout((s) => s.session);
   const [busy, setBusy] = useState(false);
 
   const run = async ({ everywhere = false }: SignOutOptions = {}) => {
     if (busy) return;
-    if (activeSession) {
+    if (workoutInProgress) {
       await dialog.alert({
         title: 'Finish your workout first',
         message: 'You have a workout in progress. Finish or discard it before signing out.',

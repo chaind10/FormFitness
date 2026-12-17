@@ -26,6 +26,11 @@ export interface BarChartProps {
   testID?: string;
 }
 
+/** With more bars than this, only every few get an axis label, counted back from the newest. */
+const DENSE_BARS = 8;
+const MAX_LABELS = 6;
+const LABEL_WIDTH = 56;
+
 /** Bar with 4px rounded data end, square at the baseline. */
 function barPath(x: number, y: number, w: number, h: number): string {
   if (h <= 0) return '';
@@ -45,6 +50,7 @@ export function BarChart({ data, tone = 'progress', height = 150, reference = nu
   const top = 6;
   const innerH = height - top;
   const selected = data.find((d) => d.key === selectedKey) ?? data[data.length - 1] ?? null;
+  const step = data.length > DENSE_BARS ? Math.ceil(data.length / MAX_LABELS) : 1;
 
   return (
     <View testID={testID} style={styles.container}>
@@ -90,19 +96,42 @@ export function BarChart({ data, tone = 'progress', height = 150, reference = nu
               style={styles.hit}
               accessibilityRole="button"
               accessibilityLabel={d.accessibilityLabel}
-              accessibilityState={{ selected: selected?.key === d.key }}
+              aria-selected={selected?.key === d.key}
               onPress={() => setSelectedKey(d.key)}
             />
           ))}
         </View>
       </View>
-      <View style={styles.labels}>
-        {data.map((d) => (
-          <Text key={d.key} variant="meta" color={selected?.key === d.key ? 'text' : 'textTertiary'} align="center" numberOfLines={1} style={styles.label} maxFontSizeMultiplier={1.2}>
-            {d.label}
-          </Text>
-        ))}
-      </View>
+      {step === 1 ? (
+        <View style={styles.labels}>
+          {data.map((d) => (
+            <Text key={d.key} variant="meta" color={selected?.key === d.key ? 'text' : 'textTertiary'} align="center" numberOfLines={1} style={styles.label} maxFontSizeMultiplier={1.2}>
+              {d.label}
+            </Text>
+          ))}
+        </View>
+      ) : (
+        // Too many bars for a label each: a few, centred under their bars and kept inside the chart.
+        <View style={styles.sparseLabels} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          {width > 0
+            ? data.map((d, i) =>
+                (data.length - 1 - i) % step === 0 ? (
+                  <Text
+                    key={d.key}
+                    variant="meta"
+                    color="textTertiary"
+                    align="center"
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}
+                    style={[styles.sparseLabel, { left: Math.min(Math.max(i * slot + slot / 2 - LABEL_WIDTH / 2, 0), Math.max(width - LABEL_WIDTH, 0)) }]}
+                  >
+                    {d.label}
+                  </Text>
+                ) : null,
+              )
+            : null}
+        </View>
+      )}
       {reference && reference.value > 0 ? (
         <Text variant="meta" color="textTertiary">
           {`- - ${reference.label}`}
@@ -119,4 +148,6 @@ const styles = StyleSheet.create({
   hit: { flex: 1 },
   labels: { flexDirection: 'row' },
   label: { flex: 1 },
+  sparseLabels: { height: 20 },
+  sparseLabel: { position: 'absolute', top: 0, width: LABEL_WIDTH },
 });

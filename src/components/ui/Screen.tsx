@@ -1,9 +1,10 @@
 import { router, useScrollToTop } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft } from 'lucide-react-native';
 import { useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -122,30 +123,64 @@ export interface ScreenHeaderProps {
   right?: ReactNode;
   /** Shows a back button that pops the current screen. */
   back?: boolean;
+  /** Names the screen the back button returns to, as in the designs ("‹ Add food"). */
+  backLabel?: string;
+  /** Shown between the back button and the title, such as a picture of the food. */
+  hero?: ReactNode;
+  /** Makes the subtitle a button, such as one that changes the meal being added to. */
+  onSubtitlePress?: () => void;
+  subtitleAccessibilityLabel?: string;
   onBack?: () => void;
   testID?: string;
 }
 
 /** Large in-content title used by tab roots and header-less flows. */
-export function ScreenHeader({ title, subtitle, right, back = false, onBack, testID }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, right, back = false, backLabel, hero, onSubtitlePress, subtitleAccessibilityLabel, onBack, testID }: ScreenHeaderProps) {
+  const { colors } = useTheme();
+  const goBack = () => {
+    if (onBack) onBack();
+    else if (router.canGoBack()) router.back();
+  };
   return (
     <View style={styles.header} testID={testID}>
-      {back ? (
-        <IconButton
-          icon={ChevronLeft}
-          accessibilityLabel="Back"
-          onPress={() => {
-            if (onBack) onBack();
-            else if (router.canGoBack()) router.back();
-          }}
-          style={styles.back}
-          iconSize={26}
-        />
+      {back && backLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Back to ${backLabel}`}
+          onPress={goBack}
+          hitSlop={4}
+          style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}
+          testID="screen-back"
+        >
+          <ChevronLeft size={20} color={colors.textSecondary} strokeWidth={2.4} />
+          <Text variant="supportingStrong" color="textSecondary" numberOfLines={1}>
+            {backLabel}
+          </Text>
+        </Pressable>
+      ) : back ? (
+        <IconButton icon={ChevronLeft} accessibilityLabel="Back" onPress={goBack} style={styles.back} iconSize={26} testID="screen-back" />
       ) : null}
+      {hero ? <View style={styles.hero}>{hero}</View> : null}
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text variant="title">{title}</Text>
-          {subtitle ? (
+          <Text variant="title" accessibilityRole="header">
+            {title}
+          </Text>
+          {subtitle && onSubtitlePress ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={subtitleAccessibilityLabel ?? subtitle}
+              onPress={onSubtitlePress}
+              hitSlop={8}
+              style={({ pressed }) => [styles.subtitleButton, pressed && styles.pressed]}
+              testID={testID ? `${testID}-subtitle` : undefined}
+            >
+              <Text variant="supporting" color="textSecondary" style={styles.shrink}>
+                {subtitle}
+              </Text>
+              <ChevronDown size={16} color={colors.textSecondary} strokeWidth={2.4} />
+            </Pressable>
+          ) : subtitle ? (
             <Text variant="supporting" color="textSecondary">
               {subtitle}
             </Text>
@@ -164,6 +199,11 @@ const styles = StyleSheet.create({
   footer: { paddingTop: SPACING.sm, borderTopWidth: StyleSheet.hairlineWidth, gap: SPACING.sm },
   header: { gap: SPACING.xs },
   back: { marginLeft: -SPACING.sm },
+  hero: { marginBottom: SPACING.xs },
+  backLink: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 44, marginLeft: -SPACING.xxs, paddingRight: SPACING.xs },
+  subtitleButton: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs, alignSelf: 'flex-start' },
+  shrink: { flexShrink: 1 },
+  pressed: { opacity: 0.6 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   headerText: { flex: 1, gap: 2 },
 });

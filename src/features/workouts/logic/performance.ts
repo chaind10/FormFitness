@@ -10,7 +10,7 @@
  *   is reasonably reliable.
  */
 
-import type { Muscle, TrackingType } from '@/features/exercises/types';
+import { MUSCLE_GROUP_OF, type Muscle, type MuscleGroup, type TrackingType } from '@/features/exercises/types';
 import type { SessionExercise, WorkoutSet, WorkoutSession } from '@/features/workouts/types';
 
 export const MAX_E1RM_REPS = 12;
@@ -58,6 +58,24 @@ export interface SessionSummary {
   cardioDurationSeconds: number;
   /** Working sets per muscle: 1 for each primary muscle, 0.5 for each secondary muscle. */
   muscleSets: Partial<Record<Muscle, number>>;
+  /**
+   * Working sets per muscle group. Each set counts once per group: 1 when it trains a primary
+   * muscle in the group, otherwise 0.5 for a secondary one. (Adding up `muscleSets` instead would
+   * count one squat set three times for the legs.)
+   */
+  groupSets: Record<MuscleGroup, number>;
+}
+
+export function emptyGroupSets(): Record<MuscleGroup, number> {
+  return { chest: 0, back: 0, shoulders: 0, arms: 0, core: 0, legs: 0 };
+}
+
+/** What one working set adds to each muscle group (see `SessionSummary.groupSets`). */
+export function setGroupShares(primary: readonly Muscle[], secondary: readonly Muscle[]): Partial<Record<MuscleGroup, number>> {
+  const shares: Partial<Record<MuscleGroup, number>> = {};
+  for (const m of secondary) shares[MUSCLE_GROUP_OF[m]] = 0.5;
+  for (const m of primary) shares[MUSCLE_GROUP_OF[m]] = 1;
+  return shares;
 }
 
 export function summarizeExercise(exercise: SessionExercise): {
@@ -97,6 +115,7 @@ export function summarizeSession(session: WorkoutSession, now: Date = new Date()
     cardioDistanceM: 0,
     cardioDurationSeconds: 0,
     muscleSets: {},
+    groupSets: emptyGroupSets(),
   };
 
   for (const exercise of session.exercises) {
@@ -111,6 +130,7 @@ export function summarizeSession(session: WorkoutSession, now: Date = new Date()
     if (reportsReps) summary.totalReps += s.reps;
 
     if (exercise.skipped) continue;
+    const shares = Object.entries(setGroupShares(exercise.snapshot.primaryMuscles, exercise.snapshot.secondaryMuscles)) as [MuscleGroup, number][];
     for (const set of exercise.sets) {
       if (!isWorkingSet(set)) continue;
       if (isCardio) {
@@ -120,6 +140,7 @@ export function summarizeSession(session: WorkoutSession, now: Date = new Date()
       }
       for (const m of exercise.snapshot.primaryMuscles) summary.muscleSets[m] = (summary.muscleSets[m] ?? 0) + 1;
       for (const m of exercise.snapshot.secondaryMuscles) summary.muscleSets[m] = (summary.muscleSets[m] ?? 0) + 0.5;
+      for (const [group, share] of shares) summary.groupSets[group] += share;
     }
   }
   summary.volumeKg = Math.round(summary.volumeKg * 10) / 10;

@@ -8,27 +8,30 @@ the person has an account and a connection.
 
 ## What's in the app
 
-| Tab           | What it does                                                                                                                                                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Today**     | Calorie, protein and water rings, quick add (food, water, barcode), today's workout, weekly calendar, one coaching tip. The widgets can be reordered and hidden.                                                                        |
-| **Train**     | Routine builder, 9 starter routines, 66 built-in exercises plus custom ones, the active-workout screen (sets, rest timer, previous performance, supersets, cardio), workout history.                                                    |
-| **Nutrition** | Food diary by meal, search (USDA FoodData Central and Open Food Facts through the server, 59 offline reference foods), barcode scanning, custom foods, recipes, water, copy a day.                                                      |
-| **Progress**  | Weight trend, body measurements, training volume, streaks and records.                                                                                                                                                                  |
-| **Coach**     | Rule-based tips worked out from what the person logs. The conversational AI coach is built server-side but **not connected**: no language-model provider is configured yet (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#ai-coach)). |
+| Tab           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Today**     | Calorie, protein and water rings, quick add (food, water, barcode), today's workout, weekly calendar, one coaching tip. The widgets can be reordered and hidden.                                                                                                                                                                                                                                                                                                                                 |
+| **Train**     | Four weekly programs, a routine builder, 9 starter routines, 66 built-in exercises plus custom ones, each with an animated demo (start and end positions, then the motion), the active-workout screen one exercise at a time or as a list (sets, set types, rest timer, previous performance, supersets, cardio), workout history.                                                                                                                                                               |
+| **Nutrition** | Food diary by meal, search (USDA FoodData Central and Open Food Facts through the server, 59 offline reference foods), barcode scanning, custom foods, recipes, water, copy a day, daily micronutrients. Foods are shown with drawn illustrations.                                                                                                                                                                                                                                               |
+| **Progress**  | Week, month, 3-month and year views of the body weight trend, workout consistency against the schedule, the weekly streak, training volume and its change, personal records, muscles trained, nutrition averages and body measurements.                                                                                                                                                                                                                                                          |
+| **Coach**     | "Analyze my workout" and answers to suggested questions (split, nutrition, progressive overload, recovery, hydration), worked out on the device from what the person logs, each with research references and limitations. Questions about pain, medication, eating disorders or a crisis are referred to professionals or helplines. Free-form chat needs a language-model provider: the server side is built but **not connected** (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#ai-coach)). |
 
-The profile, which opens from the avatar in each tab's header, holds account settings (email,
-password, linked Google/Apple sign-in), goals and targets, units, meals, notifications, privacy
-(hide calories or weight), data export, sync status, account deletion and sign-out.
+The profile, which opens from the avatar in each tab's header, holds the fitness goal, personal
+information, dietary preferences and injuries, units and accessibility, connected devices (health
+syncing isn't available yet), one switch to hide calories and weight, privacy and data (export,
+deletion), and more settings: targets, notifications, the Today screen, meals, account (email,
+password, linked Google/Apple sign-in), sync status and sign-out.
 
 During onboarding and an active workout the tab bar is hidden. A minimised workout shows a
 compact bar above the tabs.
 
 **Not done yet:** Apple Health / Health Connect (the steps, sleep and recovery widgets say
-"coming later"), remote push notifications (local reminders work), billing (the
-`user_entitlements` table exists and only the server can write it), and exercise demonstration
-media. Media must be licensed and reviewed by a person first; see
-[docs/EXERCISE_MEDIA.md](docs/EXERCISE_MEDIA.md). The full list, with the differences from the
-Figma designs, is in the [roadmap](docs/ROADMAP.md).
+"coming later"), food and progress photos, remote push notifications (local reminders work),
+billing (the `user_entitlements` table exists and only the server can write it), and the AI chat.
+The exercise demos are built, but production builds show each one only after a qualified coach or
+physiotherapist signs it off, and none is signed off yet; see
+[docs/EXERCISE_MEDIA.md](docs/EXERCISE_MEDIA.md). The full list, with the remaining differences from
+the Figma designs, is in the [roadmap](docs/ROADMAP.md).
 
 ## Stack
 
@@ -139,9 +142,10 @@ docs/               Architecture, security, data sources, media and asset polici
 The dark theme is the default; an accessible light theme follows the system or the person's
 choice. Brand colours: background `#101211`, surface `#1C201C`, elevated `#262C25`, border
 `#343B32`, text `#F5F6F2` / `#A0A99D`; accents lime `#C8F86B` (actions, growth), blue `#8BC8ED`
-(hydration, recovery), purple `#C6A5FF` (volume, protein), orange `#FFB66B` (achievements).
+(hydration, recovery), purple `#C6A5FF` (volume, protein), orange `#FFB66B` (achievements). Macros:
+protein purple, carbs orange, fat blue.
 Inter type with Dynamic Type, an 8-point grid, 44-point minimum touch targets, and reduced motion
 respected throughout.
 
-The Figma file referred to in the brief was not available while this was built. Screens follow the
-written brief, and should be compared with the Figma designs before release.
+Screens follow the Figma designs and their colours. The few remaining differences, and the reason
+for each, are listed in the [roadmap](docs/ROADMAP.md#where-the-app-differs-from-the-figma-designs).

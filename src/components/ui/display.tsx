@@ -175,6 +175,25 @@ export function Badge({ label, tone = 'neutral', icon: Icon, style }: { label: s
   );
 }
 
+/* ---------------------------------- Eyebrow ---------------------------------- */
+
+/**
+ * The small capitalised label above a card's headline ("TODAY'S TRAINING", "CURRENT STREAK").
+ * The text stays in normal case for screen readers; only its display is upper case.
+ */
+export function Eyebrow({ label, tone = 'neutral', icon: Icon, style }: { label: string; tone?: Tone; icon?: LucideIcon; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const t = toneStyle(tone, colors);
+  return (
+    <View style={[styles.eyebrow, style]}>
+      {Icon ? <Icon size={12} color={t.icon} strokeWidth={2.6} /> : null}
+      <Text variant="meta" weight="bold" color={t.text} style={styles.eyebrowText} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 /* ---------------------------------- Section ---------------------------------- */
 
 export interface SectionProps {
@@ -387,6 +406,8 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     alignSelf: 'flex-start',
   },
+  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs + 2 },
+  eyebrowText: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11, flexShrink: 1 },
   section: { gap: SPACING.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   sectionTitle: { flex: 1 },

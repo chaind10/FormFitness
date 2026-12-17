@@ -1,15 +1,16 @@
-import { EyeOff, Target } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { ChevronRight, EyeOff, Target } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/controls';
-import { Text } from '@/components/ui/Text';
+import { Eyebrow } from '@/components/ui/display';
+import { Text, type TextColor } from '@/components/ui/Text';
 import type { StoredTargets } from '@/features/goals/types';
 import { MACROS } from '@/features/nutrition/components/NutritionFacts';
 import type { NutrientTotals } from '@/features/nutrition/logic/nutrients';
 import { useTheme } from '@/theme/ThemeProvider';
-import { SPACING } from '@/theme/tokens';
+import { SIZES, SPACING } from '@/theme/tokens';
 import { formatNumber } from '@/utils/units';
 
 export interface DaySummaryCardProps {
@@ -17,8 +18,17 @@ export interface DaySummaryCardProps {
   targets: StoredTargets | null;
   hideCalories: boolean;
   onSetTargets?: () => void;
+  /** Opens the day's vitamins, minerals and other nutrients. */
+  onViewNutrients?: () => void;
   testID?: string;
 }
+
+/** Each macro's figure is written in its series colour, as in the designs (the text variants meet 4.5:1). */
+const MACRO_TEXT: Record<(typeof MACROS)[number]['key'], TextColor> = {
+  protein_g: 'progressText',
+  carbs_g: 'motivationText',
+  fat_g: 'hydrationText',
+};
 
 /** Remaining or over, stated as information; going over is never treated as a failure. */
 export function remainingText(value: number, target: number, unit: string): string {
@@ -28,8 +38,8 @@ export function remainingText(value: number, target: number, unit: string): stri
   return `${formatNumber(-diff)} ${unit} over target`;
 }
 
-/** Calories and macros for one day, compared with the targets that applied on that day. */
-export function DaySummaryCard({ totals, targets, hideCalories, onSetTargets, testID }: DaySummaryCardProps) {
+/** "Energy intake": calories and macros for one day, compared with the targets that applied that day. */
+export function DaySummaryCard({ totals, targets, hideCalories, onSetTargets, onViewNutrients, testID }: DaySummaryCardProps) {
   const { colors } = useTheme();
   const n = totals.totals;
   const kcal = n.energy_kcal ?? 0;
@@ -40,6 +50,15 @@ export function DaySummaryCard({ totals, targets, hideCalories, onSetTargets, te
 
   return (
     <Card style={styles.card} testID={testID}>
+      <View style={styles.headRow}>
+        <Eyebrow label={hideCalories ? 'Macros' : 'Energy intake'} />
+        {!hideCalories && kcalTarget ? (
+          <Text variant="meta" color="textSecondary" testID="kcal-remaining">
+            {remainingText(kcal, kcalTarget, 'kcal')}
+          </Text>
+        ) : null}
+      </View>
+
       {hideCalories ? (
         <View style={styles.hiddenRow} accessible accessibilityLabel="Calories are hidden in your privacy settings">
           <EyeOff size={18} color={colors.textSecondary} />
@@ -49,21 +68,9 @@ export function DaySummaryCard({ totals, targets, hideCalories, onSetTargets, te
         </View>
       ) : (
         <View style={styles.block}>
-          <View style={styles.headRow}>
-            <Text variant="supportingStrong" color="textSecondary">
-              Calories
-            </Text>
-            {kcalTarget ? (
-              <Text variant="supporting" color="textSecondary" testID="kcal-remaining">
-                {remainingText(kcal, kcalTarget, 'kcal')}
-              </Text>
-            ) : null}
-          </View>
           <Text variant="title" tabular accessibilityLabel={`${formatNumber(kcal)} kilocalories${kcalTarget ? ` of ${formatNumber(kcalTarget)}` : ''}`}>
             {formatNumber(kcal)}
-            <Text variant="body" color="textSecondary">
-              {kcalTarget ? ` / ${formatNumber(kcalTarget)} kcal` : ' kcal'}
-            </Text>
+            {kcalTarget ? ` / ${formatNumber(kcalTarget)}` : ''} kcal
           </Text>
           {kcalTarget ? (
             <ProgressBar ratio={kcal / kcalTarget} tone="accent" accessibilityLabel="Calories" valueText={`${Math.round((kcal / kcalTarget) * 100)} percent of target`} />
@@ -81,18 +88,20 @@ export function DaySummaryCard({ totals, targets, hideCalories, onSetTargets, te
           const value = n[m.key] ?? 0;
           const target = macroTargets?.[m.key] ?? null;
           return (
-            <View key={m.key} style={styles.macro}>
-              <Text variant="meta" color="textSecondary">
-                {m.label}
-              </Text>
-              <Text variant="bodyStrong" tabular>
-                {formatNumber(value)}
-                <Text variant="meta" color="textSecondary">
-                  {target ? ` / ${formatNumber(target)} g` : ' g'}
-                </Text>
+            <View
+              key={m.key}
+              style={styles.macro}
+              accessible
+              accessibilityLabel={`${m.label}: ${formatNumber(value)} grams${target ? ` of ${formatNumber(target)}` : ''}`}
+              testID={`macro-${m.key}`}
+            >
+              <Text variant="supportingStrong" color={MACRO_TEXT[m.key]} tabular numberOfLines={1}>
+                {m.label} {formatNumber(value)} g
               </Text>
               {target ? (
-                <ProgressBar ratio={value / target} tone={m.tone} height={6} accessibilityLabel={m.label} valueText={`${formatNumber(value)} of ${formatNumber(target)} grams`} />
+                <Text variant="meta" color="textSecondary" tabular>
+                  of {formatNumber(target)} g
+                </Text>
               ) : null}
             </View>
           );
@@ -102,16 +111,34 @@ export function DaySummaryCard({ totals, targets, hideCalories, onSetTargets, te
       {noTargets && onSetTargets ? (
         <Button label="Set daily targets" icon={Target} variant="ghost" size="compact" onPress={onSetTargets} style={styles.link} testID="set-targets" />
       ) : null}
+      {onViewNutrients ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View micronutrients"
+          accessibilityHint="Vitamins, minerals and the rest of the day's nutrients"
+          onPress={onViewNutrients}
+          hitSlop={4}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+          testID="view-nutrients"
+        >
+          <Text variant="supportingStrong" color="accentText">
+            View micronutrients
+          </Text>
+          <ChevronRight size={16} color={colors.accentText} strokeWidth={2.4} />
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: { gap: SPACING.md },
-  block: { gap: SPACING.xs },
+  block: { gap: SPACING.sm },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm },
   hiddenRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  macros: { flexDirection: 'row', gap: SPACING.md },
-  macro: { flex: 1, gap: SPACING.xxs },
+  macros: { flexDirection: 'row', gap: SPACING.sm },
+  macro: { flex: 1, gap: 2 },
   link: { alignSelf: 'flex-start' },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: SIZES.touch, marginVertical: -SPACING.sm },
+  pressed: { opacity: 0.6 },
 });

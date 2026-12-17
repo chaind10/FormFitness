@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
-import { Mail } from 'lucide-react-native';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
@@ -29,13 +28,15 @@ export default function WelcomeScreen() {
       bounces={false}
       testID="welcome-screen"
     >
-      <WelcomeHero height={heroHeight + insets.top} />
+      <WelcomeHero height={heroHeight + insets.top} topInset={insets.top} />
       <View style={styles.body}>
         <View style={styles.copy}>
-          <Text variant="meta" color="accentText" style={styles.brand} accessibilityRole="header" accessibilityLabel="FORM">
-            FORM
+          <Text variant="display" accessibilityRole="header">
+            {'Your stronger\n'}
+            <Text variant="display" color="accentText">
+              self starts here.
+            </Text>
           </Text>
-          <Text variant="display">Your stronger self starts here.</Text>
           <Text variant="body" color="textSecondary">
             Train, fuel and grow at your own pace. Every small step counts.
           </Text>
@@ -53,16 +54,21 @@ export default function WelcomeScreen() {
         ) : (
           <View style={styles.actions}>
             <ProviderButtons onPress={(p) => void social.start(p)} disabled={social.busy !== null} />
-            <Button
-              label="Continue with email"
-              variant="outline"
-              icon={Mail}
-              fullWidth
-              onPress={() => router.push('/sign-up')}
-              disabled={social.busy !== null}
-              testID="continue-email"
-            />
-            <Button label="I already have an account" variant="ghost" fullWidth onPress={() => router.push('/sign-in')} testID="go-sign-in" />
+            <Button label="Continue with email" fullWidth onPress={() => router.push('/sign-up')} disabled={social.busy !== null} testID="continue-email" />
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Already have an account? Sign in"
+              onPress={() => router.push('/sign-in')}
+              style={styles.signIn}
+              testID="go-sign-in"
+            >
+              <Text variant="supportingStrong" align="center">
+                Already have an account?{'  '}
+                <Text variant="supportingStrong" color="accentText">
+                  Sign in
+                </Text>
+              </Text>
+            </Pressable>
           </View>
         )}
         <LegalLinks />
@@ -73,8 +79,8 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1 },
-  body: { paddingHorizontal: SPACING.screen, gap: SPACING.xl, marginTop: -SPACING.xxxl, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  body: { paddingHorizontal: SPACING.screen, gap: SPACING.xl, marginTop: -SPACING.xxl, maxWidth: 560, width: '100%', alignSelf: 'center' },
   copy: { gap: SPACING.sm },
-  brand: { letterSpacing: 4, fontSize: 14 },
   actions: { gap: SPACING.sm },
+  signIn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
