@@ -26,6 +26,11 @@ module.exports = defineConfig([
     },
   },
   {
+    // Deno-only wiring imports `npm:` specifiers, which Node's resolver cannot follow; `deno check` covers these files.
+    files: ['supabase/functions/_shared/deno/**/*.ts'],
+    rules: { 'import/no-unresolved': ['error', { ignore: ['^npm:'] }] },
+  },
+  {
     files: ['tests/**/*', 'scripts/**/*', '*.config.js'],
     rules: { 'no-console': 'off' },
   },

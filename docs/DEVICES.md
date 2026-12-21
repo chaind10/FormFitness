@@ -76,6 +76,9 @@ In the Supabase dashboard, under Authentication, then URL Configuration, add the
 `form://auth/callback` and `form://auth/reset-password`. Without them, confirmation and reset
 emails can't open the app.
 
+To turn on the AI coach, Google and Apple sign-in, and a real email sender, follow
+[SETUP_AI_AND_SIGN_IN.md](SETUP_AI_AND_SIGN_IN.md).
+
 Then copy `.env.example` to `.env.local`:
 
 ```bash

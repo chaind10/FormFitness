@@ -107,7 +107,7 @@ entries and water logs.
   - `export-data`: a JSON export of everything the person has stored.
   - `delete-account`: removes the person's files from every bucket, then the account; their rows
     are deleted by cascade.
-  - `ai-coach`: answers `503 ai_not_configured` until a provider is connected (see below).
+  - `ai-coach`: answers typed Coach questions with Claude, with per-user limits (see below).
   - All of them check the JWT, rate-limit per person, cap request sizes, and return generic errors.
     See [SECURITY.md](SECURITY.md).
 
@@ -119,11 +119,25 @@ faster than is healthy, eating well under target, protein below target, push/pul
 lower-body training, low water intake and weekly streaks. They are phrased cautiously and never
 prescribe aggressive deficits.
 
-The conversational coach is ready on the server (`supabase/functions/_shared/handlers/ai-coach.ts`):
-it authenticates, rate-limits (30 requests an hour), caps messages and size, and takes a `provider`
-interface. To connect a model, implement that interface in `supabase/functions/ai-coach/index.ts`,
-keep the provider key in an Edge Function secret (never in the app), and add the client screen.
-Nothing in the app calls a language model today.
+Typed questions can be answered by Claude through the `ai-coach` Edge Function:
+
+- `supabase/functions/_shared/ai-coach-prompt.ts` (pure, unit-tested) builds the system prompt
+  (safety rules, then format rules, then the person's log summary as tagged data), allow-lists and
+  range-checks that summary, and turns the model's response into reply text. It handles refusals,
+  empty replies and replies that were cut off.
+- `supabase/functions/_shared/handlers/ai-coach.ts` validates the conversation, refuses members
+  under 18 (from the profile's date of birth), applies per-user limits per minute, hour and day,
+  and maps provider failures to `503 ai_busy` or `502 ai_unavailable`.
+- `supabase/functions/_shared/deno/claude.ts` calls the Messages API with the official SDK
+  (`npm:@anthropic-ai/sdk`), with effort `low`, server-side fallback, a token cap, and a hashed
+  user id for abuse reports.
+- In the app, `features/ai-coach/ai-service.ts` builds the summary (never the name, email or hidden
+  values), asks for consent once per device, sends the last three exchanges as context, and maps
+  every failure to the on-device answer with a short note. Crisis and health-safety questions,
+  suggested prompts and "Analyze my workout" always stay on the device.
+
+With no `ANTHROPIC_API_KEY` secret the function answers `503 ai_not_configured` and the app keeps
+to its on-device answers. Setup: [SETUP_AI_AND_SIGN_IN.md](SETUP_AI_AND_SIGN_IN.md).
 
 ## Errors
 

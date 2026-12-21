@@ -95,6 +95,21 @@ export function createSupabaseRest(config: SupabaseRestConfig) {
       return rows;
     },
 
+    /** The signed-in user's date of birth from their profile (row-level security applies), or null. */
+    async getBirthDate(jwt: string, userId: string): Promise<string | null> {
+      if (!isUuid(userId)) return null;
+      const res = await call(`/rest/v1/profiles?select=date_of_birth&id=eq.${userId}&limit=1`, {
+        method: 'GET',
+        key: config.anonKey,
+        bearer: jwt,
+        headers: { Accept: 'application/json' },
+      });
+      await expectOk(res.clone(), 'read your profile');
+      const rows = (await res.json()) as unknown;
+      const row = Array.isArray(rows) ? rows[0] : null;
+      return isRecord(row) && typeof row.date_of_birth === 'string' ? row.date_of_birth : null;
+    },
+
     admin: {
       async consumeRateLimit(userId: string, bucket: string, max: number, windowSeconds: number): Promise<boolean> {
         const res = await call('/rest/v1/rpc/consume_rate_limit', {

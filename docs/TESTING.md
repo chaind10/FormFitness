@@ -42,7 +42,7 @@ and checks, through the real APIs:
   subscriptions and the rate limiter are out of reach;
 - storage: private buckets, image types only, size limits, no access to other people's folders;
 - Edge Functions (when `npx supabase functions serve` is running): sessions required, input
-  validation, oversized bodies, the AI coach's "not configured" answer, export and account deletion.
+  validation, oversized bodies, the AI coach (not configured, per-user minute/hour/day limits, age check, provider failures, prompt and context sanitizing, reply handling), export and account deletion.
   Rate limiting is covered by the handler unit tests.
 
 ```bash

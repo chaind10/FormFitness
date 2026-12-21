@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { ArrowRight, ArrowUp, LifeBuoy, Stethoscope } from 'lucide-react-native';
+import { ArrowRight, ArrowUp, LifeBuoy, Sparkles, Stethoscope } from 'lucide-react-native';
 import { memo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -123,6 +123,103 @@ export const AnswerCard = memo(function AnswerCard({ answer }: { answer: CoachAn
   );
 });
 
+/** Splits an AI reply into paragraphs and "- " bullet points for display. */
+export function replyBlocks(reply: string): { kind: 'text' | 'bullet'; text: string }[] {
+  return reply
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const bullet = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
+      // Markdown emphasis markers are dropped; the text is shown plain.
+      const text = (bullet ? bullet[1]! : line).replace(/\*\*|__/g, '');
+      return { kind: bullet ? ('bullet' as const) : ('text' as const), text };
+    });
+}
+
+/** An answer written by the AI coach, clearly labelled as such. */
+export const AiReplyCard = memo(function AiReplyCard({ reply }: { reply: string }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={styles.answer} testID="coach-ai-answer">
+      <View style={styles.answerHeader}>
+        <Sparkles size={18} color={colors.accentText} />
+        <Text variant="meta" weight="bold" color="accentText">
+          AI COACH
+        </Text>
+      </View>
+      {replyBlocks(reply).map((block, i) =>
+        block.kind === 'bullet' ? (
+          <View key={i} style={styles.bullet}>
+            <View style={[styles.dot, { backgroundColor: colors.accentText }]} />
+            <Text variant="body" style={styles.flex}>
+              {block.text}
+            </Text>
+          </View>
+        ) : (
+          <Text key={i} variant="body">
+            {block.text}
+          </Text>
+        ),
+      )}
+      <Text variant="meta" color="textTertiary" testID="coach-ai-limitations">
+        AI-generated from your question and a summary of your logs. It can be wrong. Not medical advice.
+      </Text>
+    </Card>
+  );
+});
+
+/** Shown while the AI coach is writing. */
+export function AiPendingCard() {
+  const { colors } = useTheme();
+  return (
+    <Card style={styles.answer} testID="coach-ai-pending">
+      <View style={styles.pending} accessible accessibilityLiveRegion="polite" accessibilityLabel="The coach is thinking">
+        <ActivityIndicator color={colors.accentText} />
+        <Text variant="body" color="textSecondary">
+          Thinking…
+        </Text>
+      </View>
+    </Card>
+  );
+}
+
+/** A short note above an on-device answer, e.g. when the AI limit was reached. */
+export function CoachNotice({ text }: { text: string }) {
+  return (
+    <Text variant="supporting" color="textSecondary" accessibilityLiveRegion="polite" testID="coach-notice">
+      {text}
+    </Text>
+  );
+}
+
+/** Asks once before any question is sent to the AI provider. */
+export function AiConsentCard({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={styles.answer} testID="coach-ai-consent">
+      <View style={styles.answerHeader}>
+        <Sparkles size={18} color={colors.accentText} />
+        <Text variant="cardTitle" style={styles.flex} accessibilityRole="header">
+          Get AI answers to your questions?
+        </Text>
+      </View>
+      <Text variant="body" color="textSecondary">
+        Questions you type can be answered by our AI coach (Claude, by Anthropic). To do that, we send your question and a short summary
+        of your recent logs: your goal, workout counts and names, and nutrition averages. Never your name or email, and nothing you’ve
+        chosen to hide.
+      </Text>
+      <Text variant="meta" color="textTertiary">
+        Health and safety questions are always answered on your device. You can turn this off at any time below the chat.
+      </Text>
+      <View style={styles.consentActions}>
+        <Button label="Turn on AI answers" size="compact" onPress={onAccept} testID="coach-ai-accept" />
+        <Button label="Not now" variant="outline" size="compact" onPress={onDecline} testID="coach-ai-decline" />
+      </View>
+    </Card>
+  );
+}
+
 /** The suggested questions, as in the designs: accent links with an arrow. */
 export function PromptList({ prompts, onPick }: { prompts: readonly { topic: CoachTopic; label: string }[]; onPick: (topic: CoachTopic, label: string) => void }) {
   const { colors } = useTheme();
@@ -148,13 +245,13 @@ export function PromptList({ prompts, onPick }: { prompts: readonly { topic: Coa
 }
 
 /** "Ask your coach…": a single-line question box with a send button. */
-export function AskBar({ onAsk }: { onAsk: (text: string) => void }) {
+export function AskBar({ onAsk, disabled = false, hint = 'Answers come from your own logs, worked out on your device' }: { onAsk: (text: string) => void; disabled?: boolean; hint?: string }) {
   const { colors } = useTheme();
   const [text, setText] = useState('');
-  const ready = text.trim().length > 0;
+  const ready = text.trim().length > 0 && !disabled;
   const send = () => {
     const question = text.trim();
-    if (!question) return;
+    if (!question || disabled) return;
     setText('');
     onAsk(question);
   };
@@ -173,7 +270,7 @@ export function AskBar({ onAsk }: { onAsk: (text: string) => void }) {
         returnKeyType="send"
         submitBehavior="blurAndSubmit"
         accessibilityLabel="Ask your coach"
-        accessibilityHint="Answers come from your own logs, worked out on your device"
+        accessibilityHint={hint}
         style={[styles.input, { color: colors.text }]}
         testID="coach-input"
       />
@@ -200,6 +297,8 @@ const styles = StyleSheet.create({
   bullet: { flexDirection: 'row', gap: SPACING.xs, alignItems: 'flex-start' },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 8 },
   action: { alignSelf: 'flex-start' },
+  pending: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  consentActions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   prompts: { paddingVertical: SPACING.xs },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touch },
   pressed: { opacity: 0.6 },
